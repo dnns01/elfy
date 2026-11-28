@@ -15,6 +15,7 @@ dependencies = [
     "aiosqlite>=0.20",
     "alembic>=1.16",
     "python-dotenv>=1.0",
+    "tzdata",  # Time zone data for systems without it (e.g. slim Docker images, Windows).
 ]
 
 [project.optional-dependencies]

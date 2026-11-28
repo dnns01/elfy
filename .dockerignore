@@ -1,0 +1,13 @@
+.git
+.venv
+.idea
+.env
+data
+tests
+**/__pycache__
+.pytest_cache
+.ruff_cache
+*.egg-info
+config/config.json
+Dockerfile
+compose.yaml

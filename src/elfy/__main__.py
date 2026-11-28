@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import signal
 import sys
 
 from elfy.config import load_config
@@ -10,7 +11,13 @@ from elfy.db.database import run_migrations
 from elfy.texts import Texts
 
 
+def _stop(_signal: int, _frame: object) -> None:
+    # discord.py shuts down cleanly on KeyboardInterrupt; "docker stop" sends SIGTERM.
+    raise KeyboardInterrupt
+
+
 def main() -> None:
+    signal.signal(signal.SIGTERM, _stop)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-8s %(name)s: %(message)s")
     logging.getLogger("discord.http").setLevel(logging.WARNING)
 
@@ -29,10 +36,15 @@ def main() -> None:
     except FileNotFoundError:
         sys.exit(f"Textdatei nicht gefunden: {config.texts_path}")
 
+    import discord
+
     from elfy.bot.client import Elfy
 
     bot = Elfy(config, texts)
-    bot.run(config.token, log_handler=None)
+    try:
+        bot.run(config.token, log_handler=None)
+    except discord.LoginFailure:
+        sys.exit("Anmeldung bei Discord fehlgeschlagen: DISCORD_TOKEN ist ungültig.")
 
 
 if __name__ == "__main__":

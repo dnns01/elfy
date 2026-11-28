@@ -73,7 +73,26 @@ Beim Start wird die Datenbank (Standard: `data/elfy.sqlite`) automatisch angeleg
 den neuesten Stand migriert. Die Slash-Commands werden beim Start für jeden Server registriert, auf dem der Bot
 ist (Server-Commands statt globaler Commands, damit sie sofort verfügbar sind).
 
-Für den Dauerbetrieb bietet sich z. B. ein systemd-Dienst an.
+### Mit Docker
+
+Für den Dauerbetrieb gibt es ein `Dockerfile` und eine `compose.yaml`. Im Projektordner:
+
+```bash
+cp .env.example .env                               # DISCORD_TOKEN eintragen
+cp config/config.json.default config/config.json   # anpassen, siehe unten
+docker compose up -d --build                       # bauen und starten
+docker compose logs -f                             # Log ansehen
+```
+
+- `config/` (mit `config.json` und `texts.json`) wird schreibgeschützt eingebunden. Nach Änderungen an Config
+  oder Texten genügt `docker compose restart`.
+- Die Datenbank liegt in `data/` auf dem Host. Für ein Backup diesen Ordner sichern (am besten bei gestopptem
+  Container, z. B. `docker compose stop`).
+- Der Container läuft als Nutzer mit der UID 1000, `data/` muss für diesen beschreibbar sein
+  (`sudo chown 1000:1000 data` falls nötig).
+- `restart: unless-stopped` startet den Bot nach Abstürzen und Neustarts des Servers wieder. Bei einem Fehler in
+  der Config startet er so lange neu, bis sie korrigiert ist – die Ursache steht im Log.
+- Update: `git pull` und erneut `docker compose up -d --build`. Migrationen laufen beim Start automatisch.
 
 ### Konfiguration (`config/config.json`)
 

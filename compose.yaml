@@ -1,0 +1,10 @@
+services:
+  elfy:
+    build: .
+    image: elfy
+    container_name: elfy
+    restart: unless-stopped
+    env_file: .env            # DISCORD_TOKEN
+    volumes:
+      - ./config:/app/config:ro   # config.json and texts.json
+      - ./data:/app/data          # SQLite database
