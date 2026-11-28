@@ -97,7 +97,10 @@ class Elfy(discord.Client):
         )
         if not isinstance(channel, discord.abc.Messageable):
             raise DeliveryError("The moderation channel is not a text channel.")
-        await self.send_rendered(channel, reply)
+        try:
+            await self.send_rendered(channel, reply)
+        except discord.HTTPException as error:  # E.g. missing permissions in the moderation channel.
+            raise DeliveryError(str(error)) from error
 
     @staticmethod
     async def send_rendered(target: discord.abc.Messageable, reply: Reply) -> None:

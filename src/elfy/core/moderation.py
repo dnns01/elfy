@@ -262,7 +262,7 @@ class ModerationService:
                     Reply(
                         render(self.texts.wichtelProfileDistribution, contact=Core.contact_values(giver)),
                         fields=profile_fields(self.core.texts, taker, informations[taker.id], full=False),
-                        buttons=self.dialog.wichtel_menu(),
+                        buttons=self.dialog.wichtel_menu(with_taker_profile=False),
                     ),
                 )
             )

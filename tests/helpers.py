@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from conftest import Participant
 
-ANALOGUE, DIGITAL, ALL, YES, NO = "analog", "digital", "beides", "ja", "nein"
+ANALOGUE, DIGITAL, ALL, YES, NO = "Analog", "Digital", "Beides", "Ja", "Nein"
 
 
 async def register(
@@ -17,7 +17,7 @@ async def register(
 ) -> None:
     """Run through the whole registration with the given answers."""
     await user.wichteln()
-    await user.click("registrieren")
+    await user.click("Registrieren")
     await user.click(YES)
     await user.click(giver)
     await user.click(taker)

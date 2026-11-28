@@ -48,6 +48,7 @@ class FakeGateway:
     direct: list[tuple[int, Reply]] = field(default_factory=list)
     moderation: list[Reply] = field(default_factory=list)
     unreachable: set[int] = field(default_factory=set)
+    moderation_unreachable: bool = False
 
     async def send_direct(self, user_id: int, reply: Reply) -> None:
         if user_id in self.unreachable:
@@ -55,6 +56,8 @@ class FakeGateway:
         self.direct.append((user_id, reply))
 
     async def send_moderation(self, reply: Reply) -> None:
+        if self.moderation_unreachable:
+            raise DeliveryError("missing permissions")
         self.moderation.append(reply)
 
     def take(self, user_id: int) -> list[Reply]:

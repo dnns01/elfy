@@ -50,7 +50,11 @@ class EventService:
                 return refusal
 
         if not self.core.has_event:
-            return EventForm(name=f"Weihnachten {datetime.now(self.core.config.timezone).year}")
+            # The registration starts right away unless the moderation enters something else.
+            timezone = self.core.config.timezone
+            return EventForm(
+                name=f"Weihnachten {datetime.now(timezone).year}", registration=format_moment(int(time.time()), timezone)
+            )
 
         # Suggest the dates of the last event, one year (or as many as needed) later:
         previous = self.core.event

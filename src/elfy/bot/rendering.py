@@ -146,7 +146,10 @@ def render_reply(reply: Reply) -> list[dict[str, Any]]:
             messages.append({"content": "​"})
         messages[-1]["view"] = view
 
-    allowed_mentions = discord.AllowedMentions(roles=True) if reply.mention_roles else discord.AllowedMentions.none()
+    # User mentions are shown as clickable names but never ping anybody; only the moderation role can be pinged.
+    allowed_mentions = discord.AllowedMentions.none()
+    if reply.mention_roles:
+        allowed_mentions.roles = True
     for message in messages:
         message["allowed_mentions"] = allowed_mentions
 

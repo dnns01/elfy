@@ -97,3 +97,8 @@ def test_texts_file_matches_the_code(texts):
 
     unused = {key for key in keys if not re.search(rf"\b{key}\b", source)}
     assert unused == set(), "Texts in config/texts.json that the code never uses"
+
+
+async def test_moderation_notice_pings_only_the_role():
+    [message] = render_reply(Reply("<@&1> Der Wichtel <@2> bittet um Hilfe.", mention_roles=True))
+    assert message["allowed_mentions"].to_dict() == {"parse": ["roles"]}

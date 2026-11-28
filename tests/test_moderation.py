@@ -89,6 +89,7 @@ async def test_whole_event(app, make_user):
     assert "die Auslosung ist vorüber" in profile.text
     assert "Anschrift" in [f.headline for f in profile.fields]
     assert "Steamfreundschaftscode" not in [f.headline for f in profile.fields]
+    assert [b.label for b in profile.buttons] == ["Wichtelpaten schreiben", "Wichtelkind schreiben", "Wichtelorga rufen"]
 
     # Redistributing only reaches the one that could not be reached before:
     app.gateway.unreachable.clear()
@@ -121,6 +122,7 @@ async def test_whole_event(app, make_user):
 
     await users[0].click("Steckbrief meines Wichtelkindes")
     assert "Goldfisch" in users[0].text
+    assert "Steckbrief meines Wichtelkindes" not in [b.label for b in users[0].last[0].buttons]
 
     # Steam friendship codes:
     replies = await app.moderation.distribute_steam_friendship_codes()

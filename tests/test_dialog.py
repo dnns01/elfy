@@ -21,8 +21,8 @@ async def test_wichteln_sends_direct_message(app, make_user):
     answer = await user.wichteln()
 
     assert "ich habe dir geschrieben" in answer
-    assert "registrieren" in user.text
-    assert [b.label for b in user.last[0].buttons] == ["registrieren", "Wichtelorga rufen"]
+    assert "Registrieren" in user.text
+    assert [b.label for b in user.last[0].buttons] == ["Registrieren", "Wichtelorga rufen"]
 
 
 async def test_wichteln_without_direct_messages(app, make_user):
@@ -44,7 +44,7 @@ async def test_first_direct_message_starts_contact(app, make_user):
 async def test_full_digital_registration(app, make_user):
     user = make_user("alice")
     await user.wichteln()
-    await user.click("registrieren")
+    await user.click("Registrieren")
     assert "Alles klar?" in user.text
 
     await user.click(YES)
@@ -71,7 +71,8 @@ async def test_full_digital_registration(app, make_user):
     headlines = [f.headline for f in profile.fields]
     assert "Steamfreundschaftscode" in headlines
     assert "Anschrift" not in headlines
-    assert [b.label for b in profile.buttons][:3] == ["Angaben anzeigen", "Angaben ändern", "abmelden"]
+    # The profile itself does not offer "Angaben anzeigen" again:
+    assert [b.label for b in profile.buttons] == ["Angaben ändern", "Abmelden", "Wichtelorga rufen"]
 
     participation, info = await participation_and_info(app, user)
     assert participation.state is State.WAITING
@@ -106,7 +107,7 @@ async def test_country_is_asked_for_analogue_givers_with_digital_wish(app, make_
 async def test_text_in_component_state_asks_to_click(app, make_user):
     user = make_user()
     await user.wichteln()
-    await user.click("registrieren")
+    await user.click("Registrieren")
 
     await user.say("ja")
 
@@ -117,7 +118,7 @@ async def test_text_in_component_state_asks_to_click(app, make_user):
 async def test_old_buttons_are_rejected(app, make_user):
     user = make_user()
     await user.wichteln()
-    await user.click("registrieren")
+    await user.click("Registrieren")
     old_prompt = user.last
     await user.click(YES)
 
@@ -132,7 +133,7 @@ async def test_old_buttons_are_rejected(app, make_user):
 async def test_too_long_answer(app, make_user):
     user = make_user()
     await user.wichteln()
-    await user.click("registrieren")
+    await user.click("Registrieren")
     await user.click(YES)
     await user.click(DIGITAL)
     await user.click(ANALOGUE)
@@ -172,17 +173,17 @@ async def test_change_everything_with_keep_buttons(app, make_user):
     await register(user, giver=DIGITAL, taker=DIGITAL)
 
     await user.click("Angaben ändern")
-    await user.click("alles")
-    assert any(b.label == "beibehalten (digital)" for b in user.last[0].buttons)
-    await user.click("beibehalten")
-    await user.click("beibehalten")
+    await user.click("Alles")
+    assert any(b.label == "Beibehalten (Digital)" for b in user.last[0].buttons)
+    await user.click("Beibehalten")
+    await user.click("Beibehalten")
     assert "Freundschaftscode" in user.last[0].text
     assert "12345" in user.last[1].text  # The old value is shown.
-    await user.click("beibehalten")
-    await user.click("beibehalten")
+    await user.click("Beibehalten")
+    await user.click("Beibehalten")
     await user.say("Neue Wünsche")
     for _ in range(3):
-        await user.click("beibehalten")
+        await user.click("Beibehalten")
 
     assert "Angaben erfolgreich geändert" in user.text
     _participation, info = await participation_and_info(app, user)
@@ -196,7 +197,7 @@ async def test_cancel_change(app, make_user):
 
     await user.click("Angaben ändern")
     await user.click("Wunschliste")
-    await user.click("abbrechen")
+    await user.click("Abbrechen")
 
     assert "abgebrochen" in user.text
     participation, info = await participation_and_info(app, user)
@@ -209,9 +210,9 @@ async def test_cancel_change_still_requires_missing_answers(app, make_user):
     await register(user, giver=DIGITAL, taker=DIGITAL)
 
     await user.click("Angaben ändern")
-    await user.click("alles")
+    await user.click("Alles")
     await user.click(ALL)  # Giver: analogue possible now -> country + international needed.
-    await user.click("abbrechen")
+    await user.click("Abbrechen")
 
     assert "In welchem Land" in user.text
     participation, _ = await participation_and_info(app, user)
@@ -223,11 +224,11 @@ async def test_deregistration(app, make_user):
     user = make_user()
     await register(user)
 
-    await user.click("abmelden")
+    await user.click("Abmelden")
     await user.click(NO)
     assert "Puh" in user.text
 
-    await user.click("abmelden")
+    await user.click("Abmelden")
     await user.click(YES)
     assert "abgemeldet" in user.text
 
@@ -236,7 +237,7 @@ async def test_deregistration(app, make_user):
     assert not participation.is_registered
 
 
-@pytest.mark.parametrize("text", ["Hilfe", "registrieren", "Guten Morgen!", "irgendwas"])
+@pytest.mark.parametrize("text", ["Hilfe", "Registrieren", "Guten Morgen!", "irgendwas"])
 async def test_text_without_open_question_shows_the_menu(app, make_user, text):
     user = make_user()
     await user.wichteln()
@@ -244,7 +245,7 @@ async def test_text_without_open_question_shows_the_menu(app, make_user, text):
     await user.say(text)  # There are no typed commands.
 
     assert "Ich verstehe hier nur Klicks" in user.text
-    assert [b.label for b in user.last[0].buttons] == ["registrieren", "Wichtelorga rufen"]
+    assert [b.label for b in user.last[0].buttons] == ["Registrieren", "Wichtelorga rufen"]
     participation, _ = await participation_and_info(app, user)
     assert participation.state is State.NEW
 
@@ -252,7 +253,7 @@ async def test_text_without_open_question_shows_the_menu(app, make_user, text):
 async def test_attachment_only_message(app, make_user):
     user = make_user()
     await user.wichteln()
-    await user.click("registrieren")
+    await user.click("Registrieren")
     await user.click(YES)
     await user.click(DIGITAL)
     await user.click(DIGITAL)
@@ -295,8 +296,19 @@ async def test_call_mods(app, make_user):
 
     assert "Hilfe ist unterwegs" in user.text
     [notice] = app.gateway.moderation
-    assert notice.text == "<@&200> Der Wichtel Bob (bob) bittet um Hilfe."
+    assert notice.text == f"<@&200> Der Wichtel <@{user.id}> (Bob, bob) bittet um Hilfe."
     assert notice.mention_roles
+
+
+async def test_call_mods_failure_is_reported_to_the_participant(app, make_user):
+    user = make_user()
+    await user.wichteln()
+    app.gateway.moderation_unreachable = True
+
+    await user.click("Wichtelorga rufen")
+
+    assert "Hilfe ist unterwegs" in user.last[0].text
+    assert "nicht erreichen" in user.last[1].text
 
 
 async def test_registration_too_early(texts, make_user):
@@ -319,7 +331,7 @@ async def test_registration_too_early(texts, make_user):
 async def test_closed_registration_blocks_unregistered(app, make_user):
     late = make_user()
     await late.wichteln()
-    await late.click("registrieren")
+    await late.click("Registrieren")
 
     await app.moderation.end_registration()
 
@@ -341,7 +353,7 @@ async def test_wichtel_actions_not_available_before_assignment(app, make_user, a
 async def test_free_text_answers_are_never_commands(app, make_user):
     user = make_user()
     await user.wichteln()
-    await user.click("registrieren")
+    await user.click("Registrieren")
     await user.click(YES)
     await user.click(DIGITAL)
     await user.click(DIGITAL)
@@ -358,7 +370,7 @@ async def test_free_text_answers_are_never_commands(app, make_user):
 async def test_call_mods_works_during_free_text_question(app, make_user):
     user = make_user()
     await user.wichteln()
-    await user.click("registrieren")
+    await user.click("Registrieren")
     await user.click(YES)
     await user.click(DIGITAL)
     await user.click(DIGITAL)

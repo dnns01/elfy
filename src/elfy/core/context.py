@@ -57,9 +57,6 @@ class Outbox:
 
     messages: list[OutgoingMessage] = field(default_factory=list)
 
-    def to_moderation(self, reply: Reply) -> None:
-        self.messages.append(OutgoingMessage(reply))
-
     async def flush(self, gateway: Gateway) -> None:
         messages, self.messages = self.messages, []
         for message in messages:
@@ -118,5 +115,10 @@ class Core:
 
     @staticmethod
     def contact_values(contact: Contact | UserInfo) -> dict[str, str]:
-        """Values for the {contact.*} tokens."""
-        return {"name": contact.display_name, "nickname": contact.display_name, "tag": contact.username}
+        """Values for the {contact.*} tokens. ``mention`` is clickable in Discord (and pings only if allowed)."""
+        return {
+            "name": contact.display_name,
+            "nickname": contact.display_name,
+            "tag": contact.username,
+            "mention": f"<@{contact.id}>",
+        }

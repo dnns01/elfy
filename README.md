@@ -50,11 +50,19 @@ Die Beschriftungen stehen wie alle Texte in `config/texts.json`.
 1. Unter <https://discord.com/developers/applications> eine Anwendung erstellen, im Tab *Bot* den Token kopieren.
    **Keiner** der „Privileged Gateway Intents“ muss aktiviert werden.
 2. Unter *OAuth2 → URL Generator* die Scopes `bot` und `applications.commands` wählen und als Berechtigungen
-   *View Channels*, *Send Messages* und *Embed Links*. Mit der URL den Bot zum Server hinzufügen.
-3. Damit die Orga-Benachrichtigung („bittet um Hilfe“) die Moderationsrolle anpingt, muss die Rolle *erwähnbar*
-   sein (oder der Bot die Berechtigung *Mention @everyone, @here and All Roles* haben).
-4. Im Moderationskanal braucht der Bot Lese- und Schreibrechte. Für `/wichteln` braucht er keine Rechte im
-   Kanal – wer den Befehl nutzen darf, lässt sich über *Integrationen* steuern.
+   *View Channels* und *Send Messages*. Mit der URL den Bot zum Server hinzufügen.
+3. Rechte braucht der Bot nur im **Moderationskanal**: Dorthin schickt er von sich aus die Meldung, wenn jemand
+   „Wichtelorga rufen“ klickt. Alles andere sind Antworten auf Slash-Commands (dafür braucht ein Bot keine
+   Kanalrechte) oder Direktnachrichten. Für `/wichteln` braucht er also keine Rechte im Kanal – wer den Befehl
+   nutzen darf, lässt sich über *Servereinstellungen → Integrationen* steuern.
+   - Moderationskanal ist ein normaler Textkanal: *View Channel* und *Send Messages*.
+   - Moderationskanal ist ein **Thread** (dann dessen ID als `moderationChannelId` eintragen): zusätzlich
+     *Send Messages in Threads*; bei einem privaten Thread muss der Bot außerdem Mitglied des Threads sein.
+   - Kann der Bot dort nicht schreiben, steht das im Log, und der Teilnehmer bekommt den Hinweis, sich direkt an
+     die Orga zu wenden.
+4. Damit die Meldung die Moderationsrolle anpingt, muss die Rolle *erwähnbar* sein (oder der Bot die
+   Berechtigung *Mention @everyone, @here and All Roles* haben). Der Wichtel selbst wird nur als anklickbarer
+   Name erwähnt, nicht angepingt.
 5. Teilnehmer müssen Direktnachrichten von Servermitgliedern erlauben (sonst meldet `/wichteln` das).
 
 ### Installieren und starten
@@ -112,7 +120,8 @@ Umgebungsvariablen (auch per `.env`): `DISCORD_TOKEN` (Pflicht), `ELFY_CONFIG` (
 
 Alle Texte und Beschriftungen stehen in `config/texts.json` und sollten an das eigene Event angepasst
 werden; ein Neustart übernimmt die Änderungen. Platzhalter haben die Form `{contact.nickname}`,
-`{var.currentEventName}` usw. Ein Test (`pytest`) prüft, dass keine Texte fehlen oder überflüssig sind.
+`{var.currentEventName}` usw. Ein Test (`pytest`) prüft, dass keine Texte fehlen oder überflüssig sind. Welche Stellen
+noch auf die ursprüngliche Community zugeschnitten sind, steht in [TODO.md](TODO.md).
 
 ## Ein Event durchführen
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -73,7 +74,8 @@ async def test_without_event(empty_app):
     suggestion = await empty_app.events.new_event_form()
     assert isinstance(suggestion, EventForm)
     assert suggestion.name == f"Weihnachten {NEXT_YEAR - 1}"
-    assert suggestion.registration == ""
+    assert abs(parse_moment(suggestion.registration, BERLIN) - time.time()) < 120  # Now.
+    assert suggestion.assignment == suggestion.end == ""
 
 
 async def test_create_event(empty_app):
@@ -173,10 +175,10 @@ async def test_next_year(app, make_user):
     user = users[0]
     await user.wichteln()
     assert "Schön, dass du am Achterwichteln „Weihnachten Nächstes Jahr“" in user.text
-    await user.click("registrieren")
+    await user.click("Registrieren")
     await user.click(YES)
     # Last year's answers are offered again:
-    assert any(b.label == "beibehalten (digital)" for b in user.last[0].buttons)
+    assert any(b.label == "Beibehalten (Digital)" for b in user.last[0].buttons)
 
     async with app.database.transaction() as repo:
         assert len(await repo.get_past_pairs(app.core.current_event_id)) == 3

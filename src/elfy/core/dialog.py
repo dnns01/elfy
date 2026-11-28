@@ -495,7 +495,11 @@ class DialogService:
             ButtonSpec(self.texts.no, answer_id(state, NO), ButtonStyle.DANGER),
         ]
 
-    def _menu_buttons(self, participation: Participation) -> list[ButtonSpec]:
+    def _menu_buttons(self, participation: Participation, without: str | None = None) -> list[ButtonSpec]:
+        """The menu for the participant's state. ``without``: an action not to offer (the one just shown)."""
+        return [button for button in self._state_menu(participation) if button.custom_id != menu_id(without or "")]
+
+    def _state_menu(self, participation: Participation) -> list[ButtonSpec]:
         texts = self.texts
         call_mods = self._call_mods_button()
         match participation.state:
@@ -515,10 +519,12 @@ class DialogService:
             case _:
                 return []
 
-    def wichtel_menu(self) -> list[ButtonSpec]:
+    def wichtel_menu(self, *, with_taker_profile: bool = True) -> list[ButtonSpec]:
+        """``with_taker_profile=False`` for messages that already contain the profile of the Wichtelkind."""
         texts = self.texts
+        taker_profile = [ButtonSpec(texts.buttonShowTakerProfile, menu_id("showOwnTakerProfile"))] if with_taker_profile else []
         return [
-            ButtonSpec(texts.buttonShowTakerProfile, menu_id("showOwnTakerProfile")),
+            *taker_profile,
             ButtonSpec(texts.buttonWriteGiftGiver, menu_id("writeOwnGiftGiver")),
             ButtonSpec(texts.buttonWriteGiftTaker, menu_id("writeOwnGiftTaker")),
             self._call_mods_button(),
@@ -537,7 +543,7 @@ class DialogService:
         return Reply(
             self._render("registrationProfileOverview", turn),
             fields=profile_fields(self.core.texts, turn.contact, info, full=True),
-            buttons=self._menu_buttons(turn.participation) if with_menu else [],
+            buttons=self._menu_buttons(turn.participation, without="showInformation") if with_menu else [],
         )
 
     async def _start_change(self, turn: _Turn) -> None:
@@ -609,7 +615,7 @@ class DialogService:
             Reply(
                 render(self.texts.ownTakerProfile, contact=Core.contact_values(taker)),
                 fields=profile_fields(self.core.texts, taker, info, full=False),
-                buttons=self.wichtel_menu(),
+                buttons=self.wichtel_menu(with_taker_profile=False),
             )
         )
 
@@ -665,7 +671,13 @@ class DialogService:
             contact=self._values(turn),
             moderationRoleId=self.core.config.moderation_role_id,
         )
-        turn.outbox.to_moderation(Reply(notice, mention_roles=True))
+        turn.outbox.messages.append(
+            OutgoingMessage(
+                Reply(notice, mention_roles=True),
+                on_failure=self._text("modsCallFailed", turn),
+                failure_recipient=turn.contact.id,
+            )
+        )
         turn.say(self._text("modsCalled", turn))
 
     # ------------------------------------------------------------------ helpers
