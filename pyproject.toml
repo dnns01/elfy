@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "elfy"
+version = "3.0.0.dev0"
+description = "Ein Discord-Bot für die Organisation des Wichtelns an Weihnachten."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "discord.py>=2.7,<3",
+    "SQLAlchemy[asyncio]>=2.0,<3",
+    "aiosqlite>=0.20",
+    "alembic>=1.16",
+    "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.8",
+]
+
+[project.scripts]
+elfy = "elfy.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+elfy = ["migrations/*.py", "migrations/versions/*.py", "migrations/script.py.mako"]
+
+# Only for manual alembic commands, e.g. "alembic revision --autogenerate -m ...". The bot itself configures
+# Alembic in code and runs all migrations on start-up. The database URL comes from ELFY_DATABASE_URL.
+[tool.alembic]
+script_location = "%(here)s/src/elfy/migrations"
+prepend_sys_path = ["src"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "I"]
+ignore = ["E731"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/elfy/migrations/versions/*" = ["E501", "W291"]

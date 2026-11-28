@@ -1,0 +1,13 @@
+{
+    "timezone": "Europe/Berlin",
+    "maxMessageLength": 2000,
+    "maxUserExclusions": 3,
+    "moderationChannelId": "0",
+    "moderationRoleId": "0",
+    "allowedCountries": [
+        "Deutschland",
+        "Österreich",
+        "Schweiz",
+        "Luxemburg"
+    ]
+}
