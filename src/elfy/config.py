@@ -25,6 +25,8 @@ class Config:
     timezone: ZoneInfo
     max_message_length: int
     max_user_exclusions: int
+    registration_reminder_hours: float
+    """How long before the registration deadline the reminder is sent; 0 disables it."""
     moderation_channel_id: int
     moderation_role_id: int
     allowed_countries: tuple[str, ...]
@@ -63,6 +65,7 @@ class Config:
             timezone=ZoneInfo(str(data.get("timezone", "Europe/Berlin"))),
             max_message_length=int(data.get("maxMessageLength", 2000)),
             max_user_exclusions=int(data.get("maxUserExclusions", 3)),
+            registration_reminder_hours=float(data.get("registrationReminderHours", 24)),
             moderation_channel_id=int(data["moderationChannelId"]),
             moderation_role_id=int(data["moderationRoleId"]),
             allowed_countries=countries,

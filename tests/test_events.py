@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import time
+from dataclasses import replace
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -21,9 +22,8 @@ def form(
     name: str = f"Weihnachten {NEXT_YEAR}",
     registration: str = f"01.11.{NEXT_YEAR} 18:00",
     assignment: str = f"01.12.{NEXT_YEAR} 18:00",
-    end: str = f"24.12.{NEXT_YEAR} 23:59",
 ) -> EventForm:
-    return EventForm(name, registration, assignment, end)
+    return EventForm(name, registration, assignment)
 
 
 @pytest.fixture
@@ -75,7 +75,7 @@ async def test_without_event(empty_app):
     assert isinstance(suggestion, EventForm)
     assert suggestion.name == f"Weihnachten {NEXT_YEAR - 1}"
     assert abs(parse_moment(suggestion.registration, BERLIN) - time.time()) < 120  # Now.
-    assert suggestion.assignment == suggestion.end == ""
+    assert suggestion.assignment == ""
 
 
 async def test_create_event(empty_app):
@@ -98,9 +98,9 @@ async def test_create_event(empty_app):
     [
         ({"name": "  "}, "braucht einen Namen"),
         ({"registration": "1. November"}, "„1. November“ ist bei „Anmeldestart“ kein gültiges Datum"),
-        ({"end": ""}, "„–“ ist bei „Ende“ kein gültiges Datum"),
-        ({"assignment": f"01.10.{NEXT_YEAR} 18:00"}, "Reihenfolge"),
-        ({"registration": "01.11.2020 18:00", "assignment": "01.12.2020 18:00", "end": "24.12.2020 18:00"}, "Vergangenheit"),
+        ({"assignment": ""}, "„–“ ist bei „Anmeldeschluss“ kein gültiges Datum"),
+        ({"assignment": f"01.10.{NEXT_YEAR} 18:00"}, "nach dem Anmeldestart"),
+        ({"registration": "01.11.2020 18:00", "assignment": "01.12.2020 18:00"}, "Vergangenheit"),
     ],
 )
 async def test_create_event_validation(empty_app, kwargs, message):
@@ -138,14 +138,50 @@ async def test_edit_event(app):
     assert isinstance(current, EventForm)
     assert current.name == "Weihnachten Test"
 
-    result = await app.events.update_event(
-        EventForm("Weihnachten Test!", current.registration, current.assignment, f"24.12.{NEXT_YEAR} 23:59")
-    )
+    later = f"01.12.{NEXT_YEAR} 18:00"
+    result = await app.events.update_event(EventForm("Weihnachten Test!", current.registration, later))
 
     assert result.success
     assert "wurde geändert" in result.reply.text
     assert app.core.event.name == "Weihnachten Test!"
-    assert app.core.event.end == parse_moment(f"24.12.{NEXT_YEAR} 23:59", BERLIN)
+    assert app.core.event.assignment == parse_moment(later, BERLIN)
+
+
+async def test_deadline_cannot_be_moved_into_the_past(app):
+    current = app.events.edit_event_form()
+    a_minute_ago = datetime.fromtimestamp(time.time() - 60, BERLIN).strftime("%d.%m.%Y %H:%M")
+    result = await app.events.update_event(replace(current, assignment=a_minute_ago))
+    assert not result.success
+    assert "/orga anmeldung-beenden" in result.reply.text
+
+
+async def test_times_are_locked_after_the_registration_is_closed(app):
+    await app.moderation.end_registration()
+    current = app.events.edit_event_form()
+
+    result = await app.events.update_event(replace(current, assignment=f"01.12.{NEXT_YEAR} 18:00"))
+    assert not result.success
+    assert "nicht mehr ändern" in result.reply.text
+
+    renamed = await app.events.update_event(replace(current, name="Weihnachten Umbenannt"))
+    assert renamed.success
+    assert app.core.event.name == "Weihnachten Umbenannt"
+
+
+async def test_end_event(app, make_user):
+    await make_user().wichteln()
+    assert "Anmeldung für „Weihnachten Test“ läuft noch" in app.events.completion_question().text
+
+    ended = await app.events.end_event()
+    assert "ist abgeschlossen" in ended.text
+    assert app.core.event.phase is EventPhase.ENDED
+    assert "bereits abgeschlossen" in (await app.events.end_event()).text
+    assert "bereits abgeschlossen" in app.events.completion_question().text
+
+    # Completed events stay completed after a restart, and new registrations are refused:
+    restarted = await build_app(make_config(), app.core.texts, database=app.database, event=None)
+    assert restarted.core.event.phase is EventPhase.ENDED
+    assert "Anmeldephase ist leider vorbei" in await make_user().wichteln()
 
 
 async def test_next_year(app, make_user):
@@ -154,18 +190,17 @@ async def test_next_year(app, make_user):
         await register(user)
     await app.moderation.end_registration()
     await app.moderation.run_assignment()
+    assert "event-abschliessen" in (await app.events.new_event_form()).text
 
-    # The event is over: the moderation ends it early by moving the end into the past.
-    current = app.events.edit_event_form()
-    yesterday = datetime.fromtimestamp(app.core.event.registration, BERLIN).strftime("%d.%m.%Y %H:%M")
-    ended = await app.events.update_event(EventForm(current.name, "01.11.2020 18:00", "01.12.2020 18:00", yesterday))
-    assert ended.success
-    assert app.core.event.phase is EventPhase.ENDED
+    # After unpacking, the moderation completes the event:
+    assert "nach dem gemeinsamen Auspacken" in app.events.completion_question().text
+    await app.events.end_event()
 
     # The suggestion for the next event is based on the last one:
     suggestion = await app.events.new_event_form()
     assert isinstance(suggestion, EventForm)
-    assert suggestion.registration.endswith("18:00")
+    assert parse_moment(suggestion.assignment, BERLIN) > time.time()
+    assert suggestion.name == "Weihnachten Test"  # No year in the name, nothing to count up.
 
     now = datetime.now(BERLIN)
     started = now.replace(year=now.year - 1).strftime("%d.%m.%Y %H:%M")

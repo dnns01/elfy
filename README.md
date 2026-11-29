@@ -12,12 +12,14 @@ auf Basis des `master`-Branches (Stand 29.09.2026, Commit `10ea86f`).
 2. Teilnehmer melden sich auf dem Server mit **`/wichteln`** an. Der Bot schreibt ihnen eine Direktnachricht.
 3. Per Direktnachricht führt der Bot dialogartig durch die Anmeldung. Auswahlfragen (Ja/Nein, analog/digital,
    Land) werden per Button bzw. Auswahlmenü beantwortet, alles andere per Freitext. Bekannte Antworten (z. B. aus
-   dem Vorjahr) werden angezeigt und können per **„beibehalten“** übernommen werden.
+   dem Vorjahr) werden angezeigt und können per **„Beibehalten“** übernommen werden.
 4. Nach der Anmeldung gibt es ein Menü: *Angaben anzeigen*, *Angaben ändern* (einzelne Angabe oder alles),
-   *abmelden*, *Wichtelorga rufen*.
-5. Die Wichtelorga beendet die Anmeldung mit `/orga anmeldung-beenden`, lost mit `/orga auslosen` aus und
-   verteilt mit `/orga steckbriefe-verteilen` die Steckbriefe.
-6. Danach können Wichtel anonym über den Bot mit ihrem Wichtelpaten bzw. Wichtelkind schreiben.
+   *Abmelden*, *Wichtelorga rufen*.
+5. Vor dem Anmeldeschluss erinnert der Bot die Orga und alle, die ihre Anmeldung noch nicht abgeschlossen haben.
+   Zum Anmeldeschluss beendet er die Anmeldung automatisch.
+6. Die Wichtelorga lost mit `/orga auslosen` aus und verteilt mit `/orga steckbriefe-verteilen` die Steckbriefe.
+7. Danach können Wichtel anonym über den Bot mit ihrem Wichtelpaten bzw. Wichtelkind schreiben.
+8. Nach dem gemeinsamen Auspacken schließt die Orga das Event mit `/orga event-abschliessen` ab.
 
 ## Befehle
 
@@ -26,10 +28,11 @@ Auf dem Server (Slash-Commands):
 | Befehl | Wer | Beschreibung |
 |---|---|---|
 | `/wichteln` | alle | Anmeldung starten (Antwort nur für den Nutzer sichtbar) |
-| `/orga event-anlegen` | Orga | Öffnet ein Formular für ein neues Event (Name, Anmeldestart, Anmeldeschluss, Ende). Nur möglich, wenn das bisherige Event vorbei ist oder noch niemand teilnimmt |
-| `/orga event-bearbeiten` | Orga | Dasselbe Formular, vorausgefüllt mit dem aktuellen Event, z. B. um Zeiten zu verschieben |
+| `/orga event-anlegen` | Orga | Öffnet ein Formular für ein neues Event (Name, Anmeldestart, Anmeldeschluss). Nur möglich, wenn das bisherige Event abgeschlossen ist oder noch niemand teilnimmt |
+| `/orga event-bearbeiten` | Orga | Dasselbe Formular, vorausgefüllt mit dem aktuellen Event, z. B. um den Anmeldeschluss zu verschieben (nur vor dem Ende der Anmeldung) |
+| `/orga event-abschliessen` | Orga | Schließt das Event nach einer Rückfrage ab (z. B. nach dem gemeinsamen Auspacken); danach kann ein neues angelegt werden |
 | `/orga status` | Orga | Status des Wichtelns (Phase, Teilnehmer, Bewichtelungsarten) |
-| `/orga anmeldung-beenden` | Orga | Schließt die Anmeldung; alle vollständig Registrierten kommen in die Auslosung. Die Nutzerausschlüsse werden aus den Angaben übernommen; nicht auflösbare Namen werden gemeldet. Kann erneut ausgeführt werden. |
+| `/orga anmeldung-beenden` | Orga | Schließt die Anmeldung sofort (sonst geschieht das automatisch zum Anmeldeschluss); alle vollständig Registrierten kommen in die Auslosung. Die Nutzerausschlüsse werden aus den Angaben übernommen; nicht auflösbare Namen werden gemeldet. Kann erneut ausgeführt werden, z. B. nach korrigierten Ausschlüssen. |
 | `/orga auslosen` | Orga | Führt die Auslosung durch (einmalig pro Event) |
 | `/orga zuordnungen` | Orga | Zeigt die ausgelosten Paare (nur für den Aufrufer sichtbar) |
 | `/orga steckbriefe-verteilen` | Orga | Verteilt die Steckbriefe; nicht erreichbare Wichtel werden gemeldet, erneutes Ausführen schickt nur an diese |
@@ -110,6 +113,7 @@ docker compose logs -f                             # Log ansehen
 | `timezone` | Zeitzone für Datumsangaben in Texten und im Event-Formular (Standard `Europe/Berlin`) |
 | `maxMessageLength` | Maximale Länge einer Antwort (kurze Antworten wie die Adresse: die Hälfte) |
 | `maxUserExclusions` | Wie viele Nutzerausschlüsse pro Teilnehmer berücksichtigt werden (Standard 3) |
+| `registrationReminderHours` | Wie viele Stunden vor dem Anmeldeschluss die Erinnerung verschickt wird (Standard 24, `0` schaltet sie ab) |
 | `moderationChannelId` / `moderationRoleId` | IDs von Moderationskanal und -rolle (Entwicklermodus → Rechtsklick → ID kopieren) |
 | `allowedCountries` | Auswählbare Länder (max. 25, in der Schreibweise, wie sie angezeigt werden sollen) |
 
@@ -133,24 +137,26 @@ Im Moderationskanal **`/orga event-anlegen`** ausführen. Es öffnet sich ein Fo
 |---|---|
 | Name | z. B. „Weihnachten 2027“, erscheint in den Texten. Muss eindeutig sein. |
 | Anmeldestart | Ab dann ist `/wichteln` möglich |
-| Anmeldeschluss | Ab dann sind keine neuen Anmeldungen mehr möglich (siehe Phasen) |
-| Ende | Ende des Events (nach dem Auspacken) |
+| Anmeldeschluss | Der Bot beendet die Anmeldung automatisch (siehe Phasen) |
 
 Zeiten im Format `TT.MM.JJJJ HH:MM` (z. B. `01.12.2027 18:00`) in der Zeitzone aus `timezone`; ohne Uhrzeit
 gilt 0:00 Uhr. Der Bot bestätigt im Kanal mit Discord-Zeitstempeln, die jeder in seiner eigenen Zeit sieht –
 so fallen Tippfehler sofort auf. Bei ungültigen Eingaben gibt es eine Fehlermeldung mit einem Button, der das
-Formular mit den bisherigen Eingaben wieder öffnet. Ein Neustart ist nicht nötig.
+Formular mit den bisherigen Eingaben wieder öffnet. Ein Neustart ist nicht nötig. Beim ersten Event ist der
+Anmeldestart mit dem aktuellen Zeitpunkt vorbelegt.
+
+Ein festes Ende gibt es nicht: Wann das Event vorbei ist (z. B. nach dem gemeinsamen Auspacken), entscheidet
+die Orga und schließt es mit `/orga event-abschliessen` ab.
 
 **Im Folgejahr** ist das Formular mit den Daten des letzten Events vorausgefüllt, ein Jahr später (aus
 „Weihnachten 2026“ wird „Weihnachten 2027“) – meist reicht es, abzuschicken.
 
-- Ein neues Event kann erst angelegt werden, wenn das aktuelle **vorbei** ist (sein Ende liegt in der
-  Vergangenheit) oder noch niemand daran teilnimmt. Soll ein Event früher enden, das Ende per
-  `/orga event-bearbeiten` vorverlegen.
+- Ein neues Event kann erst angelegt werden, wenn das aktuelle mit `/orga event-abschliessen` **abgeschlossen**
+  ist oder noch niemand daran teilnimmt. Bis dahin können sich die Wichtel weiterhin anonym schreiben.
 - Das jeweils zuletzt angelegte Event ist das aktuelle. Alte Events bleiben in der Datenbank; ihre Zuordnungen
   werden bei der nächsten Auslosung genutzt, damit sich Paare nicht wiederholen.
 - Alle müssen sich neu anmelden (`/wichteln`). Die Antworten aus dem Vorjahr werden dabei angezeigt und können
-  per „beibehalten“ übernommen werden.
+  per „Beibehalten“ übernommen werden.
 - Texte mit Jahresbezug (z. B. Versandkosten in `informationInternationalAllowed`) in
   `config/texts.json` prüfen.
 - Solange es kein Event gibt, antwortet der Bot auf `/wichteln` mit „Derzeit ist kein Wichteln geplant“.
@@ -161,9 +167,17 @@ Formular mit den bisherigen Eingaben wieder öffnet. Ein Neustart ist nicht nöt
 |---|---|
 | vor dem Anmeldestart | `/wichteln` antwortet „Die Anmeldephase beginnt erst am …“ (mit einem absichtlich zufälligen Datum – ein Easteregg aus dem Original) |
 | ab dem Anmeldestart | Anmeldung per `/wichteln` möglich |
-| ab dem Anmeldeschluss | Neue Anmeldungen über `/wichteln` sind nicht mehr möglich. Wer schon angefangen hat, kann aber noch abschließen, **bis die Orga `/orga anmeldung-beenden` ausführt**. Die Anmeldung endet also erst mit diesem Befehl, nicht automatisch. |
-| nach `/orga anmeldung-beenden` | Niemand kann sich mehr registrieren oder Angaben ändern. Dann `/orga auslosen` → `/orga zuordnungen` prüfen → `/orga steckbriefe-verteilen` → optional `/orga steamcodes-verteilen` |
-| ab dem Ende | Phase „Postwichteln“; ab jetzt kann das nächste Event angelegt werden |
+| `registrationReminderHours` vor dem Anmeldeschluss | Erinnerung: Die Orga bekommt im Moderationskanal die Zahl der fertigen und der unfertigen Anmeldungen. Wer angefangen, aber nicht abgeschlossen hat, bekommt eine Direktnachricht mit der aktuellen Frage zum Weitermachen |
+| zum Anmeldeschluss | Der Bot beendet die Anmeldung automatisch (wie `/orga anmeldung-beenden`) und postet das Ergebnis in den Moderationskanal. Wer nicht fertig ist, ist nicht dabei und bekommt Bescheid. Niemand kann sich mehr registrieren oder Angaben ändern. Dann `/orga auslosen` → `/orga zuordnungen` prüfen → `/orga steckbriefe-verteilen` → optional `/orga steamcodes-verteilen` |
+| nach `/orga event-abschliessen` | Phase „Postwichteln“; ab jetzt kann das nächste Event angelegt werden |
+
+War der Bot zum Zeitpunkt der Erinnerung oder des Anmeldeschlusses offline, holt er das beim nächsten Start
+nach (die Erinnerung nur, solange der Anmeldeschluss noch bevorsteht).
+
+**Event bearbeiten:** Wird der Anmeldeschluss nach hinten verschoben, nachdem die Erinnerung schon verschickt
+wurde, verschickt der Bot sie zum neuen Termin noch einmal. Ein Anmeldeschluss in der Vergangenheit wird
+abgelehnt (zum sofortigen Beenden gibt es `/orga anmeldung-beenden`). Nach dem Ende der Anmeldung lassen sich
+die Zeiten nicht mehr ändern, nur noch der Name; eine beendete Anmeldung bleibt beendet.
 
 `/orga status` zeigt jederzeit die aktuelle Phase und wann die nächste beginnt.
 
@@ -194,10 +208,10 @@ Wichtelpaten.
 
 **Verbesserungen**
 
-- *Angaben ändern*: Auswahl, welche Angabe geändert werden soll (oder alles), plus „beibehalten“-Button bei
+- *Angaben ändern*: Auswahl, welche Angabe geändert werden soll (oder alles), plus „Beibehalten“-Button bei
   jeder Frage (beides stand in `docs/TODO.md`). Fragen, die durch eine Änderung neu nötig werden (z. B. Adresse
   nach Wechsel auf analog), werden automatisch gestellt.
-- Menü-Buttons nach Anmeldung und Auslosung; „abbrechen“ beim Ändern und beim Schreiben an Wichtelpate/-kind.
+- Menü-Buttons nach Anmeldung und Auslosung; „Abbrechen“ beim Ändern und beim Schreiben an Wichtelpate/-kind.
 - Buttons bleiben nach einem Neustart des Bots funktionsfähig; veraltete Buttons werden abgewiesen, und
   Eingaben eines Nutzers werden nacheinander verarbeitet (behebt das FIXME „zwei Buttons gleichzeitig“).
 - Das Land wird auch gefragt, wenn jemand nur analog *verschenken* möchte – vorher konnte die Auslosung den
@@ -208,11 +222,13 @@ Wichtelpaten.
   vergangenen Events werden automatisch vermieden, und bei Fehlschlag wird der Grund genannt.
 - Events werden per `/orga event-anlegen` / `/orga event-bearbeiten` über ein Formular verwaltet statt über
   Unix-Zeitstempel in der Config; kein Neustart nötig, im Folgejahr mit Vorschlägen vorausgefüllt.
+- Die Anmeldung endet automatisch zum Anmeldeschluss, vorher gibt es eine Erinnerung an Orga und
+  unfertige Anmeldungen. Statt eines festen Endes schließt die Orga das Event selbst ab.
 - Buttons statt Textbefehlen und Smalltalk („Hilfe“, „ändern“, „Danke“ → „Bitte!“ usw. entfallen). Die
   Textbefehle haben Freitext-Antworten und stille Post „verschluckt“, wenn diese zufällig genau so lauteten
   (z. B. ein „Hä?“ an den Wichtelpaten). Jetzt ist Text immer eine Antwort. Weitergeleitete Nachrichten
   enthalten das Menü, sodass man direkt antworten kann.
-- Nach `/orga anmeldung-beenden` kann sich niemand mehr nachträglich fertig registrieren. Teilnehmer, die
+- Nach dem Ende der Anmeldung kann sich niemand mehr nachträglich fertig registrieren. Teilnehmer, die
   gerade ihre Angaben ändern, werden trotzdem berücksichtigt (im Original fielen sie aus der Auslosung).
 - Nutzerausschlüsse erkennen Discord-Nutzernamen mit Punkt, ignorieren Füllwörter und Satzzeichen; nicht
   auflösbare Namen werden der Orga gemeldet.
@@ -238,7 +254,8 @@ src/elfy/
 │   ├── profile.py       Steckbrief
 │   ├── context.py       Gateway-Protokoll, Outbox, gemeinsamer Kontext
 │   ├── dialog.py        Gesprächsführung in Direktnachrichten (Zustandsautomat)
-│   ├── events.py        Events anlegen und bearbeiten
+│   ├── events.py        Events anlegen, bearbeiten und abschließen
+│   ├── deadline.py      Erinnerung vor und automatisches Beenden zum Anmeldeschluss
 │   └── moderation.py    Orga-Aktionen
 ├── db/
 │   ├── models.py        SQLAlchemy-Modelle

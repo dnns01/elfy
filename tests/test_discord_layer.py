@@ -32,6 +32,7 @@ async def test_slash_commands(bot):
     assert subcommands == {
         "event-anlegen",
         "event-bearbeiten",
+        "event-abschliessen",
         "status",
         "anmeldung-beenden",
         "auslosen",
@@ -67,11 +68,11 @@ async def test_event_form_fits_discord_limits(bot, editing):
     from elfy.bot.event_form import EventFormModal
     from elfy.core.events import EventForm
 
-    modal = EventFormModal(bot, EventForm("Weihnachten 2027", "01.11.2027 18:00", "", ""), editing=editing)
+    modal = EventFormModal(bot, EventForm("Weihnachten 2027", "01.11.2027 18:00", ""), editing=editing)
 
     assert len(modal.title) <= 45
     labels = modal.to_dict()["components"]
     assert len(labels) <= 5
     assert all(len(label["label"]) <= 45 and len(label.get("description") or "") <= 100 for label in labels)
-    assert [label["component"].get("value") for label in labels] == ["Weihnachten 2027", "01.11.2027 18:00", None, None]
+    assert [label["component"].get("value") for label in labels] == ["Weihnachten 2027", "01.11.2027 18:00", None]
     assert "Europe/Berlin" in labels[1]["description"]

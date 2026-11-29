@@ -24,18 +24,20 @@ class WichtelEvent:
     registration: int
     """Unix time at which the registration phase starts."""
     assignment: int
-    """Unix time at which the registration phase ends and the assignment phase starts."""
-    end: int
-    """Unix time at which the event ends (after unpacking)."""
+    """Unix time of the registration deadline: the registration is closed and the assignment phase starts."""
+    registration_closed: int | None = None
+    """Unix time at which the registration was actually closed (at the deadline or earlier by the moderation)."""
+    ended: int | None = None
+    """Unix time at which the moderation completed the event (/orga event-abschliessen), None while it runs."""
 
     def phase_at(self, unix_time: float) -> EventPhase:
+        if self.ended is not None:
+            return EventPhase.ENDED
         if unix_time < self.registration:
             return EventPhase.WAITING
-        if unix_time < self.assignment:
+        if unix_time < self.assignment and self.registration_closed is None:
             return EventPhase.REGISTRATION
-        if unix_time < self.end:
-            return EventPhase.WICHTELN
-        return EventPhase.ENDED
+        return EventPhase.WICHTELN
 
     @property
     def phase(self) -> EventPhase:

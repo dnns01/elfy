@@ -15,10 +15,12 @@ import logging
 
 import discord
 from discord import app_commands
+from discord.ext import tasks
 
 from elfy.bot.rendering import disabled_choice_view, render_reply
 from elfy.config import Config
 from elfy.core.context import Core, DeliveryError, UserInfo
+from elfy.core.deadline import DeadlineService
 from elfy.core.dialog import DialogService, Incoming
 from elfy.core.events import EventService
 from elfy.core.moderation import ModerationService
@@ -49,6 +51,7 @@ class Elfy(discord.Client):
         self.dialog = DialogService(self.core)
         self.moderation = ModerationService(self.core, self.dialog)
         self.events = EventService(self.core)
+        self.deadline = DeadlineService(self.core, self.dialog, self.moderation)
         self.tree = app_commands.CommandTree(self)
         self._synced_guilds: set[int] = set()
 
@@ -60,6 +63,7 @@ class Elfy(discord.Client):
 
     async def setup_hook(self) -> None:
         await self.core.start()
+        self._check_deadline.start()
 
     async def on_ready(self) -> None:
         log.info("Logged in as %s (%s).", self.user, self.user.id if self.user else "?")
@@ -79,8 +83,21 @@ class Elfy(discord.Client):
         log.info("Synchronised slash commands for guild %s (%s).", guild.name, guild.id)
 
     async def close(self) -> None:
+        self._check_deadline.cancel()
         await super().close()
         await self.database.close()
+
+    @tasks.loop(minutes=1)
+    async def _check_deadline(self) -> None:
+        """Reminder before and closing at the registration deadline (also catches up after downtime)."""
+        try:
+            await self.deadline.check()
+        except Exception:  # The loop must keep running.
+            log.exception("Error while checking the registration deadline.")
+
+    @_check_deadline.before_loop
+    async def _before_check_deadline(self) -> None:
+        await self.wait_until_ready()
 
     # ------------------------------------------------------------------ Gateway (used by the core)
 

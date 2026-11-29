@@ -8,7 +8,7 @@ import random
 import re
 
 from elfy.core.context import Core, DeliveryError
-from elfy.core.dialog import DialogService
+from elfy.core.dialog import UNFINISHED_STATES, DialogService
 from elfy.core.profile import profile_fields
 from elfy.core.questionnaire import is_valid_steam_friendship_code, missing_questions
 from elfy.core.replies import Reply
@@ -69,7 +69,6 @@ class ModerationService:
         next_phase = {
             EventPhase.WAITING: (EventPhase.REGISTRATION, event_config.registration),
             EventPhase.REGISTRATION: (EventPhase.WICHTELN, event_config.assignment),
-            EventPhase.WICHTELN: (EventPhase.ENDED, event_config.end),
         }.get(phase)
 
         if next_phase is None:
@@ -114,8 +113,14 @@ class ModerationService:
         async with self.core.write_lock, self.core.database.transaction() as repo:
             event = await repo.session.get(Event, self.core.current_event_id)
             assert event is not None
-            if event.registration_closed_at is None:
+            first_close = event.registration_closed_at is None
+            if first_close:
                 event.registration_closed_at = utc_now()
+                self.core.set_event(event)
+            # Whoever has not completed the registration by now is out; they are told once, when it is closed:
+            unfinished = (
+                await repo.get_participations(event.id, registered=False, states=UNFINISHED_STATES) if first_close else []
+            )
 
             participations = await repo.get_participations(event.id, registered=True)
             await repo.set_states([p for p in participations if p.state in _OPEN_STATES], State.ASSIGNMENT)
@@ -164,6 +169,26 @@ class ModerationService:
             replies.append(Reply(render(self.texts.moderationUnresolvedExclusions, unresolved="\n".join(unresolved))))
         if incomplete:
             replies.append(Reply(render(self.texts.moderationIncompleteMembers, names=", ".join(incomplete))))
+
+        if unfinished:
+            contacts = {p.contact_id: p.contact for p in unfinished}
+            messages = [
+                (
+                    contact.id,
+                    Reply(
+                        render(
+                            self.texts.registrationClosedUnfinished,
+                            contact=Core.contact_values(contact),
+                            currentEventName=event.name,
+                        )
+                    ),
+                )
+                for contact in contacts.values()
+            ]
+            delivered, failed = await self._send_all(messages, contacts)
+            replies.extend(
+                self.distribution_replies(render(self.texts.moderationUnfinishedNotified, unfinishedCount=len(delivered)), failed)
+            )
         return replies
 
     # ------------------------------------------------------------------ assignment
@@ -277,7 +302,7 @@ class ModerationService:
             ]
             await repo.set_states(delivered_participations, State.WICHTELING)
 
-        return self._distribution_replies(render(self.texts.moderationProfilesDistributed, profileCount=len(delivered)), failed)
+        return self.distribution_replies(render(self.texts.moderationProfilesDistributed, profileCount=len(delivered)), failed)
 
     async def distribute_steam_friendship_codes(self) -> list[Reply]:
         async with self.core.database.transaction() as repo:
@@ -308,7 +333,7 @@ class ModerationService:
         ]
         delivered, failed = await self._send_all(messages, contacts)
 
-        return self._distribution_replies(
+        return self.distribution_replies(
             render(self.texts.moderationSteamFriendshipCodesDistributed, codeCount=len(codes), receiverCount=len(delivered)),
             failed,
         )
@@ -325,7 +350,7 @@ class ModerationService:
                 failed.append(f"{contact.display_name} ({contact.username})")
         return delivered, failed
 
-    def _distribution_replies(self, summary: str, failed: list[str]) -> list[Reply]:
+    def distribution_replies(self, summary: str, failed: list[str]) -> list[Reply]:
         replies = [Reply(summary)]
         if failed:
             replies.append(Reply(render(self.texts.moderationDeliveryFailed, names=", ".join(failed))))

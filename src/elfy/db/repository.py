@@ -38,6 +38,10 @@ def _from_unix(value: int) -> datetime:
     return datetime.fromtimestamp(value, tz=UTC)
 
 
+def _to_unix(value: datetime | None) -> int | None:
+    return None if value is None else int(value.timestamp())
+
+
 class Repository:
     def __init__(self, session: AsyncSession):
         self.session = session
@@ -48,23 +52,22 @@ class Repository:
         """The current event is always the most recently created one."""
         return await self.session.scalar(select(Event).order_by(Event.id.desc()).limit(1))
 
-    async def create_event(self, name: str, registration: int, assignment: int, end: int) -> Event:
+    async def create_event(self, name: str, registration: int, assignment: int) -> Event:
         event = Event(name=name)
-        self._set_event_times(event, registration, assignment, end)
+        self._set_event_times(event, registration, assignment)
         self.session.add(event)
         await self.session.flush()
         return event
 
-    async def update_event(self, event: Event, name: str, registration: int, assignment: int, end: int) -> None:
+    async def update_event(self, event: Event, name: str, registration: int, assignment: int) -> None:
         event.name = name
-        self._set_event_times(event, registration, assignment, end)
+        self._set_event_times(event, registration, assignment)
         await self.session.flush()
 
     @staticmethod
-    def _set_event_times(event: Event, registration: int, assignment: int, end: int) -> None:
+    def _set_event_times(event: Event, registration: int, assignment: int) -> None:
         event.registration_at = _from_unix(registration)
         event.assignment_at = _from_unix(assignment)
-        event.end_at = _from_unix(end)
 
     @staticmethod
     def to_wichtel_event(event: Event) -> WichtelEvent:
@@ -73,7 +76,8 @@ class Repository:
             name=event.name,
             registration=int(event.registration_at.timestamp()),
             assignment=int(event.assignment_at.timestamp()),
-            end=int(event.end_at.timestamp()),
+            registration_closed=_to_unix(event.registration_closed_at),
+            ended=_to_unix(event.ended_at),
         )
 
     async def get_event_by_name(self, name: str) -> Event | None:

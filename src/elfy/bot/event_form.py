@@ -40,18 +40,15 @@ class EventFormModal(discord.ui.Modal):
         self.name_input = discord.ui.TextInput(default=form.name or None, max_length=128)
         self.registration_input = moment_input(form.registration)
         self.assignment_input = moment_input(form.assignment)
-        self.end_input = moment_input(form.end)
         self.add_item(labelled(texts.eventFieldName, None, self.name_input))
         self.add_item(labelled(texts.eventFieldRegistration, hint, self.registration_input))
         self.add_item(labelled(texts.eventFieldAssignment, texts.eventFieldAssignmentHint, self.assignment_input))
-        self.add_item(labelled(texts.eventFieldEnd, hint, self.end_input))
 
     async def on_submit(self, interaction: discord.Interaction) -> None:
         form = EventForm(
             name=self.name_input.value,
             registration=self.registration_input.value,
             assignment=self.assignment_input.value,
-            end=self.end_input.value,
         )
         events = self.bot.events
         result = await (events.update_event(form) if self.editing else events.create_event(form))
@@ -99,3 +96,22 @@ async def _respond(
             await interaction.response.send_message(**kwargs, ephemeral=ephemeral)
         else:
             await interaction.followup.send(**kwargs, ephemeral=ephemeral)
+
+
+class EndEventView(discord.ui.View):
+    """The confirmation for /orga event-abschliessen (completing cannot be undone)."""
+
+    def __init__(self, bot: Elfy):
+        super().__init__(timeout=_FORM_TIMEOUT)
+        self.bot = bot
+        button: discord.ui.Button = discord.ui.Button(label=bot.texts.eventEndConfirm, style=discord.ButtonStyle.danger)
+        button.callback = self._confirm
+        self.add_item(button)
+
+    async def _confirm(self, interaction: discord.Interaction) -> None:
+        # Remove the button from the (ephemeral) question, then announce the result to the whole channel:
+        await interaction.response.edit_message(view=None)
+        reply = await self.bot.events.end_event()
+        for kwargs in render_reply(reply):
+            kwargs.pop("view", None)
+            await interaction.followup.send(**kwargs)

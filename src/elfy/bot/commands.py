@@ -2,7 +2,8 @@
 
 * ``/wichteln``  – public: start the registration (the bot then continues in direct messages).
 * ``/orga …``    – moderation: only for members with the moderation role, only in the moderation channel.
-  ``/orga event-anlegen`` and ``/orga event-bearbeiten`` open a form (modal) for the event's name and times.
+  ``/orga event-anlegen`` and ``/orga event-bearbeiten`` open a form (modal) for the event's name and times,
+  ``/orga event-abschliessen`` asks for confirmation with a button.
 """
 
 from __future__ import annotations
@@ -14,10 +15,11 @@ from typing import TYPE_CHECKING
 import discord
 from discord import app_commands
 
-from elfy.bot.event_form import EventFormModal
+from elfy.bot.event_form import EndEventView, EventFormModal
 from elfy.bot.rendering import render_reply
 from elfy.core.context import NoEventError
 from elfy.core.replies import Reply
+from elfy.domain.event import EventPhase
 
 if TYPE_CHECKING:
     from elfy.bot.client import Elfy
@@ -94,11 +96,18 @@ def register_commands(bot: Elfy) -> None:
         else:
             await interaction.response.send_modal(EventFormModal(bot, form, editing=True))
 
+    @orga.command(name="event-abschliessen", description="Schließt das aktuelle Wichtel-Event ab (danach ist ein neues möglich).")
+    @app_commands.check(is_moderator)
+    async def end_event(interaction: discord.Interaction) -> None:
+        question = bot.events.completion_question()
+        view = EndEventView(bot) if bot.events.core.event.phase is not EventPhase.ENDED else discord.utils.MISSING
+        await interaction.response.send_message(question.text, ephemeral=True, view=view)
+
     @moderation_command("status", "Zeigt den aktuellen Status des Wichtelns.")
     async def status() -> Reply:
         return await bot.moderation.status()
 
-    @moderation_command("anmeldung-beenden", "Beendet die Registrierung; alle vollständig Registrierten kommen in die Auslosung.")
+    @moderation_command("anmeldung-beenden", "Beendet die Anmeldung sofort (sonst automatisch zum Anmeldeschluss).")
     async def end_registration() -> list[Reply]:
         return await bot.moderation.end_registration()
 

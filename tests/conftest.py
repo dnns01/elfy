@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def make_event(**overrides: int | str) -> dict:
     """Arguments for Repository.create_event: an event currently in its registration phase."""
     now = int(time.time())
-    event = {"name": "Weihnachten Test", "registration": now - 3600, "assignment": now + 86400, "end": now + 2 * 86400}
+    event = {"name": "Weihnachten Test", "registration": now - 3600, "assignment": now + 3 * 86400}
     event.update(overrides)
     return event
 

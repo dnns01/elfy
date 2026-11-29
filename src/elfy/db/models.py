@@ -113,9 +113,12 @@ class Event(Base):
     name: Mapped[str] = mapped_column(String(128), unique=True)
     registration_at: Mapped[datetime] = mapped_column(UTCDateTime)
     assignment_at: Mapped[datetime] = mapped_column(UTCDateTime)
-    end_at: Mapped[datetime] = mapped_column(UTCDateTime)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utc_now)
+    registration_reminder_sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    """When the reminder before the registration deadline was sent; reset if the deadline is postponed."""
     registration_closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    ended_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    """Set by the moderation (/orga event-abschliessen); afterwards a new event can be created."""
     """Set by the moderation when the registration is closed; afterwards nobody can (re-)register."""
 
 

@@ -47,6 +47,8 @@ YES, NO, KEEP, ALL = "yes", "no", "keep", "all"
 _QUESTION_STATES = frozenset(QUESTIONS_BY_STATE)
 _TEXT_QUESTION_STATES = frozenset(q.state for q in QUESTIONS if q.kind is Kind.TEXT)
 _MESSAGE_STATES = frozenset({State.MESSAGE_TO_GIFT_GIVER, State.MESSAGE_TO_GIFT_TAKER})
+# Started, but not completed the registration (the reminder before the deadline goes to them):
+UNFINISHED_STATES = frozenset({State.REGISTRATION} | _QUESTION_STATES)
 # States in which a click is expected instead of text:
 _COMPONENT_STATES = frozenset(
     {State.REGISTRATION, State.CONFIRM_DEREGISTRATION, State.CHANGE_SELECTION}
@@ -679,6 +681,17 @@ class DialogService:
             )
         )
         turn.say(self._text("modsCalled", turn))
+
+    # ------------------------------------------------------------------ reminders
+
+    async def continue_prompt(
+        self, repo: Repository, event: Event, participation: Participation, template: str, **values: object
+    ) -> list[Reply]:
+        """``template`` followed by the prompt of the participant's current state, so they can continue right there."""
+        turn = _Turn(repo, event, participation.contact, participation, Outbox())
+        turn.say(Reply(render(template, contact=self._values(turn), currentEventName=event.name, **values)))
+        await self._repeat_prompt(turn)
+        return turn.replies
 
     # ------------------------------------------------------------------ helpers
 
