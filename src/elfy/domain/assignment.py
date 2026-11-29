@@ -66,7 +66,9 @@ class AssignmentError(Exception):
 
 
 def _same_country(giver: Participant, taker: Participant) -> bool:
-    return giver.country is not None and taker.country is not None and giver.country.casefold() == taker.country.casefold()
+    if not giver.country or not taker.country:
+        return False
+    return giver.country.strip().casefold() == taker.country.strip().casefold()
 
 
 def is_compatible(giver: Participant, taker: Participant, exclusions: Collection[tuple[int, int]] = ()) -> bool:

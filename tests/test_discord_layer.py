@@ -36,6 +36,7 @@ async def test_slash_commands(bot):
         "status",
         "anmeldung-beenden",
         "auslosen",
+        "auslosung-testen",
         "zuordnungen",
         "steckbriefe-verteilen",
         "steamcodes-verteilen",

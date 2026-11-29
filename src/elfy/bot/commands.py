@@ -115,6 +115,12 @@ def register_commands(bot: Elfy) -> None:
     async def run_assignment() -> Reply:
         return await bot.moderation.run_assignment()
 
+    @moderation_command(
+        "auslosung-testen", "Probelauf der Auslosung mit den aktuellen Anmeldungen (speichert nichts).", ephemeral=True
+    )
+    async def simulate_assignment() -> Reply:
+        return await bot.moderation.simulate_assignment()
+
     @moderation_command("zuordnungen", "Zeigt die ausgelosten Paare an (nur für dich sichtbar).", ephemeral=True)
     async def list_assignments() -> Reply:
         return await bot.moderation.list_assignments()

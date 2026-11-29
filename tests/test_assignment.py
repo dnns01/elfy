@@ -7,6 +7,7 @@ import pytest
 
 from elfy.domain.assignment import AssignmentError, Participant, assign, is_compatible, score
 from elfy.domain.enums import GiftType
+from elfy.domain.verification import verify
 
 A, D, ALL = GiftType.ANALOGUE, GiftType.DIGITAL, GiftType.ALL
 
@@ -16,12 +17,8 @@ def p(i: int, giver: GiftType = ALL, taker: GiftType = ALL, country: str | None 
 
 
 def check_valid(participants, result, exclusions=()):
-    by_id = {x.id: x for x in participants}
-    assert sorted(result.pairs) == sorted(by_id)
-    assert sorted(result.pairs.values()) == sorted(by_id)
-    for giver, taker in result.pairs.items():
-        assert is_compatible(by_id[giver], by_id[taker], set(exclusions))
-        assert result.pairs[taker] != giver, "direct swap"
+    verification = verify(participants, result.pairs, exclusions)
+    assert verification.valid, verification.violations
 
 
 def test_compatibility_rules():

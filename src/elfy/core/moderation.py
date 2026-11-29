@@ -12,10 +12,11 @@ from elfy.core.dialog import UNFINISHED_STATES, DialogService
 from elfy.core.profile import profile_fields
 from elfy.core.questionnaire import is_valid_steam_friendship_code, missing_questions
 from elfy.core.replies import Reply
-from elfy.db.models import Event, utc_now
+from elfy.db.models import Event, Information, Participation, utc_now
 from elfy.domain.assignment import AssignmentError, Participant, assign
-from elfy.domain.enums import State
+from elfy.domain.enums import ExclusionReason, State
 from elfy.domain.event import EventPhase
+from elfy.domain.verification import Verification, verify
 from elfy.texts import render
 
 log = logging.getLogger(__name__)
@@ -108,7 +109,6 @@ class ModerationService:
     async def end_registration(self) -> list[Reply]:
         """Close the registration, move all registered participants into the assignment and resolve the
         user exclusions they wished for. Can be run again (e.g. after fixing exclusions)."""
-        config = self.core.config
 
         async with self.core.write_lock, self.core.database.transaction() as repo:
             event = await repo.session.get(Event, self.core.current_event_id)
@@ -126,33 +126,12 @@ class ModerationService:
             await repo.set_states([p for p in participations if p.state in _OPEN_STATES], State.ASSIGNMENT)
 
             informations = await repo.get_informations(p.contact_id for p in participations)
-            pairs: list[tuple[int, int]] = []
-            unresolved: list[str] = []
-            incomplete: list[str] = []
-
-            for participation in participations:
-                contact = participation.contact
-                info = informations.get(contact.id)
-                if info is None or missing_questions(info):
-                    incomplete.append(f"{contact.display_name} ({contact.username})")
-                if info is None:
-                    continue
-
-                # Only names that belong to a known user count towards the limit, so filler words like in
-                # "bitte nicht max123" do not push the actual name out.
-                resolved = 0
-                for name in parse_user_exclusions(info.user_exclusion):
-                    if resolved >= config.max_user_exclusions:
-                        break
-                    excluded = await repo.find_contact_by_username(name)
-                    if excluded is None and name.rstrip(".,!?:") != name:
-                        # Punctuation of the sentence ("… und otto."), unless the user name really ends like that:
-                        excluded = await repo.find_contact_by_username(name.rstrip(".,!?:"))
-                    if excluded is None:
-                        unresolved.append(f"{contact.display_name} ({contact.username}): {name}")
-                    elif excluded.id != contact.id:
-                        pairs.append((contact.id, excluded.id))
-                        resolved += 1
+            incomplete = [
+                f"{p.contact.display_name} ({p.contact.username})"
+                for p in participations
+                if informations.get(p.contact_id) is None or missing_questions(informations[p.contact_id])
+            ]
+            pairs, unresolved = await self._resolve_wish_exclusions(repo, participations, informations)
 
             await repo.replace_wish_exclusions(event.id, pairs)
 
@@ -193,6 +172,68 @@ class ModerationService:
 
     # ------------------------------------------------------------------ assignment
 
+    async def _resolve_wish_exclusions(
+        self, repo, participations: list[Participation], informations: dict[int, Information]
+    ) -> tuple[list[tuple[int, int]], list[str]]:
+        """The (giver, excluded taker) pairs from the user exclusion answers, and the names that are unknown."""
+        pairs: list[tuple[int, int]] = []
+        unresolved: list[str] = []
+        for participation in participations:
+            contact = participation.contact
+            info = informations.get(contact.id)
+            if info is None:
+                continue
+            # Only names that belong to a known user count towards the limit, so filler words like in
+            # "bitte nicht max123" do not push the actual name out.
+            resolved = 0
+            for name in parse_user_exclusions(info.user_exclusion):
+                if resolved >= self.core.config.max_user_exclusions:
+                    break
+                excluded = await repo.find_contact_by_username(name)
+                if excluded is None and name.rstrip(".,!?:") != name:
+                    # Punctuation of the sentence ("… und otto."), unless the user name really ends like that:
+                    excluded = await repo.find_contact_by_username(name.rstrip(".,!?:"))
+                if excluded is None:
+                    unresolved.append(f"{contact.display_name} ({contact.username}): {name}")
+                elif excluded.id != contact.id:
+                    pairs.append((contact.id, excluded.id))
+                    resolved += 1
+        return pairs, unresolved
+
+    async def _assignment_input(self, repo, participations: list[Participation]) -> tuple[list[Participant], list[str]]:
+        """The participants for the solver, and the names of those who lack the needed answers."""
+        informations = await repo.get_informations(p.contact_id for p in participations)
+        participants: list[Participant] = []
+        unusable: list[str] = []
+        for participation in participations:
+            contact = participation.contact
+            info = informations.get(contact.id)
+            if info is None or info.gift_type_as_giver is None or info.gift_type_as_taker is None:
+                unusable.append(contact.display_name)
+                continue
+            participants.append(
+                Participant(
+                    id=contact.id,
+                    name=contact.display_name,
+                    gift_type_as_giver=info.gift_type_as_giver,
+                    gift_type_as_taker=info.gift_type_as_taker,
+                    country=info.country,
+                    international_allowed=bool(info.international_allowed),
+                )
+            )
+        return participants, unusable
+
+    def _statistics(self, verification: Verification) -> str:
+        return render(
+            self.texts.assignmentStatistics,
+            pairCount=verification.participants,
+            exactGiftTypeCount=verification.exact_gift_type,
+            sameCountryCount=verification.same_country,
+            internationalCount=verification.international,
+            digitalOnlyCount=verification.digital_only,
+            pastPairCount=verification.past_pairs,
+        )
+
     async def run_assignment(self) -> Reply:
         async with self.core.write_lock, self.core.database.transaction() as repo:
             event = await repo.session.get(Event, self.core.current_event_id)
@@ -202,27 +243,7 @@ class ModerationService:
                 return Reply(render(self.texts.assignmentAlreadyDone, **self._event_values(event)))
 
             participations = await repo.get_participations(event.id, registered=True, states=[State.ASSIGNMENT])
-            informations = await repo.get_informations(p.contact_id for p in participations)
-
-            participants: list[Participant] = []
-            unusable: list[str] = []
-            for participation in participations:
-                contact = participation.contact
-                info = informations.get(contact.id)
-                if info is None or info.gift_type_as_giver is None or info.gift_type_as_taker is None:
-                    unusable.append(contact.display_name)
-                    continue
-                participants.append(
-                    Participant(
-                        id=contact.id,
-                        name=contact.display_name,
-                        gift_type_as_giver=info.gift_type_as_giver,
-                        gift_type_as_taker=info.gift_type_as_taker,
-                        country=info.country,
-                        international_allowed=bool(info.international_allowed),
-                    )
-                )
-
+            participants, unusable = await self._assignment_input(repo, participations)
             if unusable:
                 reason = render(self.texts.assignmentNoCandidates, names=", ".join(unusable))
                 return Reply(render(self.texts.assignmentError, reason=reason))
@@ -235,9 +256,72 @@ class ModerationService:
             except AssignmentError as error:
                 return Reply(render(self.texts.assignmentError, reason=self._assignment_error_reason(error)))
 
+            # Checked independently of the solver before anything is stored:
+            verification = verify(participants, result.pairs, exclusions, past_pairs)
+            if not verification.valid:
+                log.error("The assignment violates rules and was not stored: %s", verification.violations)
+                return Reply(render(self.texts.assignmentVerificationFailed, violations="\n".join(verification.violations)))
+
             await repo.add_relationships(event.id, result.pairs.items())
 
-        return Reply(render(self.texts.assignmentSuccessful, wichtelCount=len(result.pairs), score=result.score))
+        return Reply(
+            render(
+                self.texts.assignmentSuccessful,
+                wichtelCount=len(result.pairs),
+                score=result.score,
+                statistics=self._statistics(verification),
+            )
+        )
+
+    async def simulate_assignment(self) -> Reply:
+        """A trial run with the current registrations: nothing is stored and the pairs are not shown."""
+        async with self.core.database.transaction() as repo:
+            event = await repo.session.get(Event, self.core.current_event_id)
+            assert event is not None
+
+            if await repo.has_relationships(event.id):
+                return Reply(render(self.texts.assignmentAlreadyDone, **self._event_values(event)))
+
+            exclusions = await repo.get_exclusions(event.id)
+            if event.registration_closed_at is not None:
+                # Exactly the input of the real assignment:
+                participations = await repo.get_participations(event.id, registered=True, states=[State.ASSIGNMENT])
+                excluded = {(e.giver_id, e.taker_id) for e in exclusions}
+                note = ""
+            else:
+                # Still open: everybody registered so far, with the wish exclusions resolved like at the closing.
+                participations = await repo.get_participations(event.id, registered=True)
+                informations = await repo.get_informations(p.contact_id for p in participations)
+                wishes, unresolved = await self._resolve_wish_exclusions(repo, participations, informations)
+                excluded = {(e.giver_id, e.taker_id) for e in exclusions if e.reason is not ExclusionReason.WISH}
+                excluded |= set(wishes)
+                note = render(self.texts.simulationRegistrationOpen, unresolvedCount=len(unresolved))
+
+            participants, unusable = await self._assignment_input(repo, participations)
+            past_pairs = set(await repo.get_past_pairs(event.id))
+
+        if unusable:
+            reason = render(self.texts.assignmentNoCandidates, names=", ".join(unusable))
+            return Reply(render(self.texts.simulationFailed, reason=reason, note=note))
+        try:
+            result = await asyncio.to_thread(assign, participants, excluded, past_pairs, rng=self.rng)
+        except AssignmentError as error:
+            return Reply(render(self.texts.simulationFailed, reason=self._assignment_error_reason(error), note=note))
+
+        verification = verify(participants, result.pairs, excluded, past_pairs)
+        if not verification.valid:
+            log.error("The trial assignment violates rules: %s", verification.violations)
+            return Reply(render(self.texts.assignmentVerificationFailed, violations="\n".join(verification.violations)))
+
+        return Reply(
+            render(
+                self.texts.simulationSuccessful,
+                wichtelCount=len(result.pairs),
+                score=result.score,
+                statistics=self._statistics(verification),
+                note=note,
+            )
+        )
 
     def _assignment_error_reason(self, error: AssignmentError) -> str:
         match error.reason:

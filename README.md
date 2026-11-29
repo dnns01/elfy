@@ -33,7 +33,8 @@ Auf dem Server (Slash-Commands):
 | `/orga event-abschliessen` | Orga | Schließt das Event nach einer Rückfrage ab (z. B. nach dem gemeinsamen Auspacken); danach kann ein neues angelegt werden |
 | `/orga status` | Orga | Status des Wichtelns (Phase, Teilnehmer, Bewichtelungsarten) |
 | `/orga anmeldung-beenden` | Orga | Schließt die Anmeldung sofort (sonst geschieht das automatisch zum Anmeldeschluss); alle vollständig Registrierten kommen in die Auslosung. Die Nutzerausschlüsse werden aus den Angaben übernommen; nicht auflösbare Namen werden gemeldet. Kann erneut ausgeführt werden, z. B. nach korrigierten Ausschlüssen. |
-| `/orga auslosen` | Orga | Führt die Auslosung durch (einmalig pro Event) |
+| `/orga auslosung-testen` | Orga | Probelauf mit den aktuellen Anmeldungen, auch schon während der Anmeldung: zeigt, ob eine Auslosung möglich ist, und die Prüfung der Regeln. Speichert nichts und zeigt keine Paare (nur für den Aufrufer sichtbar) |
+| `/orga auslosen` | Orga | Führt die Auslosung durch (einmalig pro Event); das Ergebnis wird vor dem Speichern unabhängig geprüft |
 | `/orga zuordnungen` | Orga | Zeigt die ausgelosten Paare (nur für den Aufrufer sichtbar) |
 | `/orga steckbriefe-verteilen` | Orga | Verteilt die Steckbriefe; nicht erreichbare Wichtel werden gemeldet, erneutes Ausführen schickt nur an diese |
 | `/orga steamcodes-verteilen` | Orga | Schickt allen Wichteln die Liste aller Steamfreundschaftscodes |
@@ -199,6 +200,23 @@ die Zeiten nicht mehr ändern, nur noch der Name; eine beendete Anmeldung bleibt
 Die Teilnehmer sehen ihre eingetragenen Ausschlüsse in „Angaben anzeigen“, nicht im Steckbrief für den
 Wichtelpaten.
 
+### Auslosung prüfen
+
+Die Regeln der Auslosung (jeder schenkt und bekommt genau einmal, passende Bewichtelungsart, analog ins Ausland
+nur mit Auslandsversand, Ausschlüsse, kein direkter Tausch) sind in `domain/verification.py` ein zweites Mal
+unabhängig vom Auslosungsverfahren formuliert. Damit wird geprüft:
+
+- **Bei jeder echten Auslosung:** Erst wenn die Prüfung bestanden ist, wird gespeichert. Die Bestätigung nennt
+  außerdem, wie viele Paare die gleiche Bewichtelungsart haben, im selben Land wohnen, analog ins Ausland
+  verschicken, nur digital bewichteln können oder schon in einem früheren Event ein Paar waren.
+- **Im Probelauf** (`/orga auslosung-testen`): dieselbe Auswertung, ohne etwas zu speichern. Während der
+  Anmeldung werden alle bisher vollständig Angemeldeten und die wie beim Anmeldeschluss aufgelösten
+  Ausschlüsse verwendet. So sieht die Orga früh, ob Ausschlüsse oder Länder eine Auslosung unmöglich machen.
+- **In den Tests** (`tests/test_verification.py`): Für 150 kleine Zufallsgruppen (3–7 Personen, mit
+  Ausschlüssen, Vorjahrespaaren und verschiedenen Ländern) werden alle möglichen Zuordnungen durchprobiert.
+  Die Auslosung muss genau dann eine finden, wenn es eine gibt, und zwar mit der bestmöglichen Punktzahl.
+  Dazu kommen 80 größere Gruppen (15–60 Personen), deren Ergebnis die Prüfung bestehen muss.
+
 ## Unterschiede zum Original
 
 **Durch den Verzicht auf Privileged Intents**
@@ -247,7 +265,8 @@ src/elfy/
 ├── domain/
 │   ├── enums.py         GiftType, State, ExclusionReason
 │   ├── event.py         Event-Zeiten, Phasen, Datumseingabe
-│   └── assignment.py    Auslosung (reine Funktion, ohne Datenbank/Discord)
+│   ├── assignment.py    Auslosung (reine Funktion, ohne Datenbank/Discord)
+│   └── verification.py  Unabhängige Prüfung einer Auslosung gegen die Regeln
 ├── core/                Plattformunabhängige Logik
 │   ├── replies.py       Reply/Buttons/Select/Steckbrief-Felder, Custom-IDs
 │   ├── questionnaire.py Der Fragebogen als Daten (Reihenfolge, Bedingungen, Validierung)

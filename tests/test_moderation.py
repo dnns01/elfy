@@ -3,6 +3,7 @@ from __future__ import annotations
 from helpers import ALL, ANALOGUE, DIGITAL, YES, register
 
 from elfy.core.replies import menu_id
+from elfy.domain.assignment import AssignmentResult
 from elfy.domain.enums import ExclusionReason, State
 
 
@@ -176,3 +177,65 @@ async def test_filler_words_do_not_count_towards_exclusion_limit(app, make_user)
     assert excluded == {friends[0].id, friends[1].id, friends[2].id}
     assert "alice (alice): bitte" in replies[1].text.casefold()
     assert "paula" not in replies[1].text
+
+
+async def test_trial_run_during_the_registration(app, make_user):
+    users = await registered_group(make_user, 4, giver=ALL, taker=ALL, international=YES)
+    await register(make_user("niemand"), user_exclusion=f"{users[0].info.username} unbekannt123")
+
+    reply = await app.moderation.simulate_assignment()
+
+    assert "Eine Auslosung ist möglich: 5 Wichtel" in reply.text
+    assert "alle Regeln erfüllt" in reply.text
+    assert "Die Anmeldung läuft noch" in reply.text and "nicht zuordenbare Namen: 1" in reply.text
+    assert "→" not in reply.text  # No pairs are revealed.
+
+    # Nothing has been stored or changed:
+    async with app.database.transaction() as repo:
+        event_id = app.core.current_event_id
+        assert not await repo.has_relationships(event_id)
+        assert await repo.get_exclusions(event_id) == []
+    assert app.core.event.registration_closed is None
+
+
+async def test_trial_run_after_closing_uses_the_real_input(app, make_user):
+    await register(make_user(), giver=ANALOGUE, taker=ANALOGUE, country="Deutschland")
+    await register(make_user(), giver=ANALOGUE, taker=ANALOGUE, country="Schweiz")
+    await register(make_user(), giver=DIGITAL, taker=DIGITAL)
+    await app.moderation.end_registration()
+
+    reply = await app.moderation.simulate_assignment()
+    assert "keine Auslosung möglich" in reply.text and "keine passenden Wichtelkinder" in reply.text
+    assert "Anmeldung läuft noch" not in reply.text
+
+
+async def test_trial_run_after_the_assignment(app, make_user):
+    await registered_group(make_user, 3)
+    await app.moderation.end_registration()
+    await app.moderation.run_assignment()
+    assert "bereits ausgelost" in (await app.moderation.simulate_assignment()).text
+
+
+async def test_assignment_reports_the_check(app, make_user):
+    await registered_group(make_user, 4, giver=ALL, taker=ALL, international=YES)
+    await app.moderation.end_registration()
+
+    reply = await app.moderation.run_assignment()
+
+    assert "Unabhängig geprüft: alle Regeln erfüllt" in reply.text
+    assert "Paare aus früheren Events: 0" in reply.text
+
+
+async def test_rule_violation_is_not_stored(app, make_user, monkeypatch):
+    users = await registered_group(make_user, 4)
+    await app.moderation.end_registration()
+    ids = [user.id for user in users]
+    # A broken solver that produces direct swaps:
+    broken = AssignmentResult(pairs={ids[0]: ids[1], ids[1]: ids[0], ids[2]: ids[3], ids[3]: ids[2]}, score=0)
+    monkeypatch.setattr("elfy.core.moderation.assign", lambda *args, **kwargs: broken)
+
+    reply = await app.moderation.run_assignment()
+
+    assert "wurde deshalb nicht gespeichert" in reply.text and "direkter Tausch" in reply.text
+    async with app.database.transaction() as repo:
+        assert not await repo.has_relationships(app.core.current_event_id)
