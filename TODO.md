@@ -6,23 +6,6 @@
 - Danach in `compose.yaml` das Image von `ghcr.io/dnns01/elfy:main` auf `ghcr.io/dnns01/elfy:latest`
   umstellen und den Docker-Abschnitt im README anpassen.
 
-## Texte an die eigene Community anpassen
-
-Die Texte in `config/texts.json` stammen größtenteils aus dem ursprünglichen Wichtelbot und sind auf dessen
-Community zugeschnitten. Vor dem ersten Event durchgehen, insbesondere:
-
-- `registration`: „Auf dem Achterdiscord wird es drei verschiedene Kanäle für das Wichteln geben …“
-  (Kanäle und Servername), außerdem „… kannst du die Antworten als Ganzes nochmals überarbeiten“ – inzwischen
-  lassen sich auch einzelne Angaben ändern.
-- `contactingRegistration`: „Achterwichteln“.
-- `informationInternationalAllowed`: „Achten“ sowie die Versandkosten (Stand der Preise prüfen).
-- `informationGiftTypeAsTaker`: Hinweis zu analogem Bewichteln in anderen EU-Ländern.
-- `writeOwnGiftTaker`, `steamFriendshipCodeDistribution`: „Wichtelstream“.
-- `becameMember`: „Frohes Hibbeln“, „Registrierungsschluss“ (sonst heißt es überall „Anmeldeschluss“).
-- `informationUserExclusion`: „bis zu drei Personen“ ist fest im Text, die Anzahl kommt aber aus
-  `maxUserExclusions` in der Config.
-- Allgemein: Ton und Anrede, Hinweise auf „das Orgateam“.
-
 ## Ankündigung des Events
 
 Unter der Bestätigung von `/orga event-anlegen` (und `/orga event-bearbeiten`) einen Button „Ankündigung

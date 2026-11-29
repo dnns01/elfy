@@ -20,7 +20,7 @@ async def test_wichteln_sends_direct_message(app, make_user):
     user = make_user()
     answer = await user.wichteln()
 
-    assert "ich habe dir geschrieben" in answer
+    assert "Ich habe dir eine Direktnachricht geschickt" in answer
     assert "Registrieren" in user.text
     assert [b.label for b in user.last[0].buttons] == ["Registrieren", "Wichtelorga rufen"]
 
@@ -38,7 +38,7 @@ async def test_first_direct_message_starts_contact(app, make_user):
     user = make_user()
     await user.say("Hallo")
 
-    assert "Schön, dass du am Achterwichteln" in user.text
+    assert "Schön, dass du beim Wichteln „Weihnachten Test“ mitmachen möchtest" in user.text
 
 
 async def test_full_digital_registration(app, make_user):
@@ -54,22 +54,22 @@ async def test_full_digital_registration(app, make_user):
     assert "Freundschaftscode" in user.text
 
     await user.say("kein code")
-    assert "Bist du sicher, dass der Code korrekt ist?" in user.text
+    assert "Das sieht nicht nach einem Steam-Freundschaftscode aus" in user.text
 
     await user.say("  987654 ")
-    assert "neben Steam" in user.text
+    assert "auf anderen Wegen als über Steam" in user.text
     await user.say("alice@example.org")
-    assert "Worüber freust du dich?" in user.text  # No international question for digital givers.
+    assert "Worüber würdest du dich freuen?" in user.text  # No international question for digital givers.
     await user.say("Spiele")
     assert "auf gar keinen Fall" in user.text  # No allergy question for digital takers.
     await user.say("Horror")
     await user.say("-")
     await user.say("Hallo Welt!")
 
-    assert "erfolgreich zum Wichteln „Weihnachten Test“ registriert" in user.text
+    assert "Du bist jetzt für das Wichteln „Weihnachten Test“ angemeldet" in user.text
     profile = user.last[-1]
     headlines = [f.headline for f in profile.fields]
-    assert "Steamfreundschaftscode" in headlines
+    assert "Steam-Freundschaftscode" in headlines
     assert "Anschrift" not in headlines
     # The profile itself does not offer "Angaben anzeigen" again:
     assert [b.label for b in profile.buttons] == ["Angaben ändern", "Abmelden", "Wichtelorga rufen"]
@@ -111,7 +111,7 @@ async def test_text_in_component_state_asks_to_click(app, make_user):
 
     await user.say("ja")
 
-    assert "Klicken!" in user.last[0].text
+    assert "brauche ich einen Klick" in user.last[0].text
     assert [b.label for b in user.last[1].buttons] == [YES, NO]
 
 
@@ -153,7 +153,7 @@ async def test_change_single_answer_asks_newly_needed_questions(app, make_user):
     assert user.last[0].select is not None
     await user.click("Bewichtelungsart als Wichtelkind")
     await user.click(ANALOGUE)
-    assert "Klarnamen" in user.text  # Address is missing now.
+    assert "echten Namen" in user.text  # Address is missing now.
     await user.say("Max Mustermann\nStraße 1")
     assert "In welchem Land" in user.text
     await user.click("Deutschland")
@@ -161,7 +161,7 @@ async def test_change_single_answer_asks_newly_needed_questions(app, make_user):
     assert "Allergien" in user.text
     await user.say("Nüsse")
 
-    assert "Angaben erfolgreich geändert" in user.text
+    assert "Deine Angaben wurden geändert" in user.text
     _participation, info = await participation_and_info(app, user)
     assert info.gift_type_as_taker is GiftType.ANALOGUE
     assert info.wish_list == "Bücher und Kekse"
@@ -185,7 +185,7 @@ async def test_change_everything_with_keep_buttons(app, make_user):
     for _ in range(3):
         await user.click("Beibehalten")
 
-    assert "Angaben erfolgreich geändert" in user.text
+    assert "Deine Angaben wurden geändert" in user.text
     _participation, info = await participation_and_info(app, user)
     assert info.wish_list == "Neue Wünsche"
     assert info.steam_friendship_code == "12345"
@@ -244,7 +244,7 @@ async def test_text_without_open_question_shows_the_menu(app, make_user, text):
 
     await user.say(text)  # There are no typed commands.
 
-    assert "Ich verstehe hier nur Klicks" in user.text
+    assert "Mit einer Textnachricht kann ich hier nichts anfangen" in user.text
     assert [b.label for b in user.last[0].buttons] == ["Registrieren", "Wichtelorga rufen"]
     participation, _ = await participation_and_info(app, user)
     assert participation.state is State.NEW
@@ -262,11 +262,11 @@ async def test_attachment_only_message(app, make_user):
     await app.dialog.handle(Incoming(user=user.info, attachment_only=True))
     user.last = app.gateway.take(user.id)
 
-    assert "keinen Platz" in user.text
+    assert "Die kann ich leider nicht speichern" in user.text
     assert (await participation_and_info(app, user))[0].state is state  # The question is still open.
 
     await user.say("Datei")  # Just text: an answer like any other.
-    assert "keinen Platz" not in user.text
+    assert "Die kann ich leider nicht speichern" not in user.text
 
 
 async def test_all_menu_buttons_have_an_action(app, make_user):
@@ -294,9 +294,9 @@ async def test_call_mods(app, make_user):
 
     await user.click("Wichtelorga rufen")
 
-    assert "Hilfe ist unterwegs" in user.text
+    assert "ich habe der Wichtelorga Bescheid gegeben" in user.text
     [notice] = app.gateway.moderation
-    assert notice.text == f"<@&200> Der Wichtel <@{user.id}> (Bob, bob) bittet um Hilfe."
+    assert notice.text == f"<@&200> Der Wichtel <@{user.id}> (Nutzername: bob) bittet um Hilfe."
     assert notice.mention_roles
 
 
@@ -307,7 +307,7 @@ async def test_call_mods_failure_is_reported_to_the_participant(app, make_user):
 
     await user.click("Wichtelorga rufen")
 
-    assert "Hilfe ist unterwegs" in user.last[0].text
+    assert "ich habe der Wichtelorga Bescheid gegeben" in user.last[0].text
     assert "nicht erreichen" in user.last[1].text
 
 
@@ -322,7 +322,7 @@ async def test_registration_too_early(texts, make_user):
 
         user = Participant(app, UserInfo(1, "early", "Early"))
         answer = await user.wichteln()
-        assert "Die Anmeldephase beginnt erst am" in answer
+        assert "Die Anmeldung beginnt erst am" in answer
         assert user.last == []
     finally:
         await app.database.close()
@@ -336,7 +336,7 @@ async def test_closed_registration_blocks_unregistered(app, make_user):
     await app.moderation.end_registration()
 
     await late.click(YES)
-    assert "Anmeldephase ist leider vorbei" in late.text
+    assert "Die Anmeldung ist leider schon vorbei" in late.text
 
     newcomer = make_user()
     assert "vorbei" in await newcomer.wichteln()
@@ -377,7 +377,7 @@ async def test_call_mods_works_during_free_text_question(app, make_user):
 
     await user.click("Wichtelorga rufen")  # Every question has the button.
 
-    assert "Hilfe ist unterwegs" in user.text
+    assert "ich habe der Wichtelorga Bescheid gegeben" in user.text
     assert len(app.gateway.moderation) == 1
     _participation, info = await participation_and_info(app, user)
     assert info.steam_friendship_code is None  # Not stored as answer.

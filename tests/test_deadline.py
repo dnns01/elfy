@@ -46,7 +46,7 @@ async def test_reminder_before_the_deadline(app, deadline, make_user):
     [summary] = gateway.moderation
     assert f"<t:{assignment}:R>" in summary.text
     assert "Vollständig angemeldet: 1" in summary.text
-    assert "Noch mitten in der Anmeldung: 2" in summary.text
+    assert "Noch mitten in der Anmeldung (per Direktnachricht erinnert): 2" in summary.text
 
     # Only the unfinished registrations are reminded, each with their current question to continue right there:
     reminder, question = gateway.take(midway.id)
@@ -76,18 +76,18 @@ async def test_closing_at_the_deadline(app, deadline, make_user):
 
     texts = [reply.text for reply in gateway.moderation]
     assert "Anmeldeschluss ist erreicht" in texts[0]
-    assert any("Anzahl Teilnehmer für die Auslosung: 1" in text for text in texts)
-    assert any("2 Personen" in text for text in texts)
+    assert any("Teilnehmer in der Auslosung: 1" in text for text in texts)
+    assert any("Nicht abgeschlossene Anmeldungen: 2." in text for text in texts)
     assert app.core.event.phase is EventPhase.WICHTELN
 
     for user in (midway, introduced):
         [notice] = gateway.take(user.id)
-        assert "diesmal nicht dabei" in notice.text
+        assert "dieses Mal leider nicht dabei" in notice.text
     assert gateway.take(registered.id) == [] and gateway.take(contacted.id) == []
 
     # Too late for the unfinished ones; the registered one is in the assignment:
     await midway.say("Noch eine Antwort")
-    assert "Anmeldephase ist leider vorbei" in midway.text
+    assert "Die Anmeldung ist leider schon vorbei" in midway.text
     async with app.database.transaction() as repo:
         participation = await repo.get_participation(app.core.current_event_id, registered.id)
         assert participation.state is State.ASSIGNMENT
@@ -101,11 +101,11 @@ async def test_closing_manually_notifies_unfinished_registrations_once(app, make
     registered, midway, contacted, introduced = await people(make_user)
 
     replies = await app.moderation.end_registration()
-    assert any("2 Personen" in reply.text for reply in replies)
+    assert any("Nicht abgeschlossene Anmeldungen: 2." in reply.text for reply in replies)
     assert len(app.gateway.take(midway.id)) == 1
 
     again = await app.moderation.end_registration()  # E.g. after fixing exclusions.
-    assert not any("Personen" in reply.text for reply in again)
+    assert not any("Nicht abgeschlossene Anmeldungen" in reply.text for reply in again)
     assert app.gateway.take(midway.id) == []
 
 

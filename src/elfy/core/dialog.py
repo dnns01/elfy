@@ -699,7 +699,16 @@ class DialogService:
         return Core.contact_values(turn.contact)
 
     def _render(self, text_key: str, turn: _Turn, **extra: object) -> str:
-        return render(self.texts[text_key], contact=self._values(turn), **extra)
+        return render(self.texts[text_key], contact=self._values(turn), **self._config_values(), **extra)
+
+    def _config_values(self) -> dict[str, str]:
+        """Values from the config that every dialog text may use, so the texts need no server specific numbers."""
+        config = self.core.config
+        return {
+            "allowedCountries": ", ".join(config.allowed_countries),
+            "maxUserExclusions": str(config.max_user_exclusions),
+            "maxMessageLength": str(config.max_message_length),
+        }
 
     def _text(self, text_key: str, turn: _Turn) -> Reply:
         return Reply(self._render(text_key, turn))

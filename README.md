@@ -134,10 +134,12 @@ Events stehen nicht in der Config, sondern werden per `/orga event-anlegen` ange
 Umgebungsvariablen (auch per `.env`): `DISCORD_TOKEN` (Pflicht), `ELFY_CONFIG` (Pfad zur Config),
 `ELFY_DATABASE_URL` (SQLAlchemy-URL, Standard `sqlite+aiosqlite:///data/elfy.sqlite`).
 
-Alle Texte und Beschriftungen stehen in `config/texts.json` und sollten an das eigene Event angepasst
-werden; ein Neustart übernimmt die Änderungen. Platzhalter haben die Form `{contact.nickname}`,
-`{var.currentEventName}` usw. Ein Test (`pytest`) prüft, dass keine Texte fehlen oder überflüssig sind. Welche Stellen
-noch auf die ursprüngliche Community zugeschnitten sind, steht in [TODO.md](TODO.md).
+Alle Texte und Beschriftungen stehen in `config/texts.json`. Sie sind allgemein gehalten, ohne Bezug auf einen
+bestimmten Server, und können nach Belieben angepasst werden; ein Neustart übernimmt die Änderungen. Platzhalter
+haben die Form `{contact.nickname}`, `{var.currentEventName}` usw. In den Texten an die Teilnehmer stehen außerdem
+`{var.allowedCountries}`, `{var.maxUserExclusions}` und `{var.maxMessageLength}` aus der Config zur Verfügung,
+damit Länder und Zahlen nicht fest im Text stehen. Ein Test (`pytest`) prüft, dass keine Texte fehlen oder
+überflüssig sind.
 
 ## Ein Event durchführen
 
@@ -169,9 +171,7 @@ die Orga und schließt es mit `/orga event-abschliessen` ab.
   werden bei der nächsten Auslosung genutzt, damit sich Paare nicht wiederholen.
 - Alle müssen sich neu anmelden (`/wichteln`). Die Antworten aus dem Vorjahr werden dabei angezeigt und können
   per „Beibehalten“ übernommen werden.
-- Texte mit Jahresbezug (z. B. Versandkosten in `informationInternationalAllowed`) in
-  `config/texts.json` prüfen.
-- Solange es kein Event gibt, antwortet der Bot auf `/wichteln` mit „Derzeit ist kein Wichteln geplant“.
+- Solange es kein Event gibt, antwortet der Bot auf `/wichteln` mit „Gerade ist kein Wichteln geplant“.
 
 ### Phasen
 
@@ -323,6 +323,8 @@ zusammenpassen.
 .venv/bin/ruff check .
 .venv/bin/ruff format .
 ```
+
+Offene Ideen und Aufgaben stehen in [TODO.md](TODO.md).
 
 ### CI
 

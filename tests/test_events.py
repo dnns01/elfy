@@ -181,7 +181,7 @@ async def test_end_event(app, make_user):
     # Completed events stay completed after a restart, and new registrations are refused:
     restarted = await build_app(make_config(), app.core.texts, database=app.database, event=None)
     assert restarted.core.event.phase is EventPhase.ENDED
-    assert "Anmeldephase ist leider vorbei" in await make_user().wichteln()
+    assert "Die Anmeldung ist leider schon vorbei" in await make_user().wichteln()
 
 
 async def test_next_year(app, make_user):
@@ -209,7 +209,7 @@ async def test_next_year(app, make_user):
 
     user = users[0]
     await user.wichteln()
-    assert "Schön, dass du am Achterwichteln „Weihnachten Nächstes Jahr“" in user.text
+    assert "Schön, dass du beim Wichteln „Weihnachten Nächstes Jahr“" in user.text
     await user.click("Registrieren")
     await user.click(YES)
     # Last year's answers are offered again:

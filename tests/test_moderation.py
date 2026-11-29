@@ -21,10 +21,10 @@ async def test_status(app, make_user):
 
     reply = await app.moderation.status()
 
-    assert "Status des Wichtelns Weihnachten Test" in reply.text
-    assert "Anzahl Teilnehmer: 3" in reply.text
-    assert "Davon vollständig registriert: 2" in reply.text
-    assert "Als Wichtelpate: 0 mal analog, 2 mal digital, 0 mal beides" in reply.text
+    assert "Status des Wichtelns „Weihnachten Test“" in reply.text
+    assert "Haben sich gemeldet: 3" in reply.text
+    assert "Davon vollständig angemeldet: 2" in reply.text
+    assert "Als Wichtelpate: analog 0, digital 2, beides 0" in reply.text
 
 
 async def test_end_registration_resolves_user_exclusions(app, make_user):
@@ -36,7 +36,7 @@ async def test_end_registration_resolves_user_exclusions(app, make_user):
 
     replies = await app.moderation.end_registration()
 
-    assert "Anzahl Teilnehmer für die Auslosung: 2" in replies[0].text
+    assert "Teilnehmer in der Auslosung: 2" in replies[0].text
     assert "Gefundene Nutzerausschlüsse: 1" in replies[0].text
     assert "Alice (alice): unbekannt" in replies[1].text
 
@@ -59,9 +59,9 @@ async def test_participant_in_the_middle_of_a_change_is_included(app, make_user)
 
     replies = await app.moderation.end_registration()
 
-    assert "Anzahl Teilnehmer für die Auslosung: 3" in replies[0].text
+    assert "Teilnehmer in der Auslosung: 3" in replies[0].text
     await users[0].say("Etwas Neues")  # The change cannot be finished anymore.
-    assert "Häää" in users[0].text
+    assert "Mit einer Textnachricht kann ich hier nichts anfangen" in users[0].text
 
 
 async def test_assignment_requires_participants(app):
@@ -82,20 +82,20 @@ async def test_whole_event(app, make_user):
 
     app.gateway.unreachable.add(users[4].id)
     replies = await app.moderation.distribute_profiles()
-    assert "Alle 4 Steckbriefe wurden verteilt" in replies[0].text
+    assert "Verschickte Steckbriefe: 4" in replies[0].text
     assert "Wichtel4 (wichtel4)" in replies[1].text
 
     profile = app.gateway.take(users[0].id)[0]
     users[0].last = [profile]  # The menu buttons come with the profile.
-    assert "die Auslosung ist vorüber" in profile.text
+    assert "die Auslosung ist vorbei" in profile.text
     assert "Anschrift" in [f.headline for f in profile.fields]
-    assert "Steamfreundschaftscode" not in [f.headline for f in profile.fields]
+    assert "Steam-Freundschaftscode" not in [f.headline for f in profile.fields]
     assert [b.label for b in profile.buttons] == ["Wichtelpaten schreiben", "Wichtelkind schreiben", "Wichtelorga rufen"]
 
     # Redistributing only reaches the one that could not be reached before:
     app.gateway.unreachable.clear()
     replies = await app.moderation.distribute_profiles()
-    assert "Alle 1 Steckbriefe" in replies[0].text
+    assert "Verschickte Steckbriefe: 1" in replies[0].text
     for user in users[1:]:
         app.gateway.take(user.id)
 
@@ -107,10 +107,10 @@ async def test_whole_event(app, make_user):
     await users[0].click("Wichtelkind schreiben")
     assert "Wichtelkind nicht weiß, wer du bist" in users[0].text
     await users[0].say("Hast du eine Packstation?")
-    assert "stille Post" in users[0].text
+    assert "Nachricht anonym weitergegeben" in users[0].text
 
     [relayed] = app.gateway.take(taker_id)
-    assert relayed.fields[0].headline == "Von deinem Wichtelpaten..."
+    assert relayed.fields[0].headline == "Von deinem Wichtelpaten"
     assert relayed.fields[0].text == "Hast du eine Packstation?"
     assert users[0].info.username not in relayed.text
 
@@ -119,15 +119,15 @@ async def test_whole_event(app, make_user):
     await taker.click("Wichtelpaten schreiben")
     await taker.say("Ja!")
     [answer] = app.gateway.take(users[0].id)
-    assert answer.fields[0].headline == "Von deinem Wichtelkind..."
+    assert answer.fields[0].headline == "Von deinem Wichtelkind"
 
     await users[0].click("Steckbrief meines Wichtelkindes")
-    assert "Goldfisch" in users[0].text
+    assert "noch einmal der Steckbrief deines Wichtelkindes" in users[0].text
     assert "Steckbrief meines Wichtelkindes" not in [b.label for b in users[0].last[0].buttons]
 
     # Steam friendship codes:
     replies = await app.moderation.distribute_steam_friendship_codes()
-    assert "Es wurden 5 Steamfreundschaftscodes an 5 Wichtel verschickt." in replies[0].text
+    assert "(Anzahl Codes: 5) ging an 5 Wichtel." in replies[0].text
     [codes] = app.gateway.take(users[1].id)
     assert "12345 (Wichtel0)" in codes.text
 
@@ -159,7 +159,7 @@ async def test_impossible_assignment_reports_reason(app, make_user):
     reply = await app.moderation.run_assignment()
 
     assert "fehlgeschlagen" in reply.text
-    assert "keine passenden Wichtelkinder" in reply.text
+    assert "kein passendes Wichtelkind" in reply.text
 
 
 async def test_filler_words_do_not_count_towards_exclusion_limit(app, make_user):
@@ -205,7 +205,7 @@ async def test_trial_run_after_closing_uses_the_real_input(app, make_user):
     await app.moderation.end_registration()
 
     reply = await app.moderation.simulate_assignment()
-    assert "keine Auslosung möglich" in reply.text and "keine passenden Wichtelkinder" in reply.text
+    assert "keine Auslosung möglich" in reply.text and "kein passendes Wichtelkind" in reply.text
     assert "Anmeldung läuft noch" not in reply.text
 
 

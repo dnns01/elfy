@@ -42,4 +42,4 @@ async def register(
     await user.say(user_exclusion)
     await user.say("Ich mag Weihnachten.")
 
-    assert "erfolgreich zum Wichteln" in user.text, user.text
+    assert "Du bist jetzt für das Wichteln" in user.text, user.text
