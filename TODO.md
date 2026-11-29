@@ -1,5 +1,11 @@
 # ToDo
 
+## Erstes Release
+
+- Version in `pyproject.toml` von `1.0.0.dev0` auf `1.0.0` setzen und auf GitHub das Release `v1.0.0` anlegen.
+- Danach in `compose.yaml` das Image von `ghcr.io/dnns01/elfy:main` auf `ghcr.io/dnns01/elfy:latest`
+  umstellen und den Docker-Abschnitt im README anpassen.
+
 ## Texte an die eigene Community anpassen
 
 Die Texte in `config/texts.json` stammen größtenteils aus dem ursprünglichen Wichtelbot und sind auf dessen

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "elfy"
-version = "3.0.0.dev0"
+version = "1.0.0.dev0"
 description = "Ein Discord-Bot für die Organisation des Wichtelns an Weihnachten."
 readme = "README.md"
 license = "MIT"

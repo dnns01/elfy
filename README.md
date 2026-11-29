@@ -87,14 +87,25 @@ ist (Server-Commands statt globaler Commands, damit sie sofort verfügbar sind).
 
 ### Mit Docker
 
-Für den Dauerbetrieb gibt es ein `Dockerfile` und eine `compose.yaml`. Im Projektordner:
+Für den Dauerbetrieb gibt es ein `Dockerfile` und eine `compose.yaml`. Die GitHub Action baut fertige Images
+(siehe [CI](#ci)); die `compose.yaml` nutzt derzeit `ghcr.io/dnns01/elfy:main`, den neuesten Stand von `main`.
+Sobald es Releases gibt, wird auf `latest` (das neueste Release) umgestellt. Auf dem Server reichen
+`compose.yaml`, `.env`, `config/` und `data/`:
 
 ```bash
 cp .env.example .env                               # DISCORD_TOKEN eintragen
 cp config/config.json.default config/config.json   # anpassen, siehe unten
-docker compose up -d --build                       # bauen und starten
+docker compose pull                                # fertiges Image holen
+docker compose up -d                               # starten
 docker compose logs -f                             # Log ansehen
 ```
+
+**Update:** `docker compose pull && docker compose up -d`. Statt des fertigen Images kann man auch lokal aus
+dem Projektordner bauen: `docker compose up -d --build`.
+
+Ist das Repository bzw. das Paket auf GitHub privat, muss sich der Server einmalig anmelden:
+`docker login ghcr.io -u <GitHub-Name>` mit einem Personal Access Token (Berechtigung `read:packages`) als
+Passwort. Alternativ das Paket unter *GitHub → Packages → elfy → Package settings* öffentlich machen.
 
 - `config/` (mit `config.json` und `texts.json`) wird schreibgeschützt eingebunden. Nach Änderungen an Config
   oder Texten genügt `docker compose restart`.
@@ -104,7 +115,7 @@ docker compose logs -f                             # Log ansehen
   (`sudo chown 1000:1000 data` falls nötig).
 - `restart: unless-stopped` startet den Bot nach Abstürzen und Neustarts des Servers wieder. Bei einem Fehler in
   der Config startet er so lange neu, bis sie korrigiert ist – die Ursache steht im Log.
-- Update: `git pull` und erneut `docker compose up -d --build`. Migrationen laufen beim Start automatisch.
+- Migrationen laufen nach einem Update beim Start automatisch.
 
 ### Konfiguration (`config/config.json`)
 
@@ -312,6 +323,18 @@ zusammenpassen.
 .venv/bin/ruff check .
 .venv/bin/ruff format .
 ```
+
+### CI
+
+`.github/workflows/ci.yml` läuft bei jedem Push und Pull Request:
+
+- **Ruff**: Formatierung und Stilprüfung.
+- **Tests** mit Python 3.12, 3.13 und 3.14.
+- **Docker-Image**: Nur wenn Ruff und alle Tests grün sind und nicht für Pull Requests. Gebaut und in die
+  GitHub Container Registry hochgeladen:
+  - Push auf `main`: `main` und `sha-…` (neuester Entwicklungsstand).
+  - Release bzw. Tag wie `v1.1.0`: `1.1.0`, `1.1` und `latest`. Vorabversionen wie `v1.1.0-rc1` bekommen kein
+    `latest`.
 
 ## Lizenz
 

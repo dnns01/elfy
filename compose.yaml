@@ -1,7 +1,10 @@
 services:
   elfy:
+    # Fertiges Image aus der GitHub Container Registry (von der GitHub Action gebaut);
+    # "docker compose build" baut stattdessen lokal aus dem Projektordner.
+    # "main" ist der neueste Stand von main. Nach dem ersten Release (v1.0.0) auf "latest" umstellen.
+    image: ghcr.io/dnns01/elfy:main
     build: .
-    image: elfy
     container_name: elfy
     restart: unless-stopped
     env_file: .env            # DISCORD_TOKEN
